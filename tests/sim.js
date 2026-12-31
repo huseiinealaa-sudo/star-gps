@@ -25,4 +25,16 @@ export function scenario(seed, over = {}) {
 }
 
 export const accelOf = (truth) => accelFromUp(truth.up);
+
+/** انحياز ثابت في محاور الهاتف، مقداره بين 0.3 و1 درجة، ويقع كله في مستوى الشاشة: أسوأ حالة لهاتف موضوع على سطح */
+export function randomBias(g) {
+  const size = g.range(0.3, 1) * DEG, dir = g.range(0, 2 * Math.PI);
+  return [size * Math.cos(dir), size * Math.sin(dir), 0];
+}
+
+/** ما يكتبه الهاتف في الصورة: الاتجاه الصحيح + الانحياز + ضوضاء في كل محور، بتقريب ثلاث خانات تقريباً كالصور الحقيقية */
+export function biasedAccel(up, bias, noiseDeg, g) {
+  const a = accelFromUp(up);
+  return unit(a.map((v, i) => v + bias[i] + noiseDeg * DEG * g.gauss())).map((v) => Math.round(v * 1.003 * 1e4) / 1e4);
+}
 export { attitude, skyline, unit };

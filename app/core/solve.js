@@ -13,6 +13,7 @@ export const RULES = {
   minStars: 7, minShare: 0.6, // شرط القبول المطلوب
   topPoints: 40,              // النسبة تُحسب على ألمع 40 نقطة، وكلها ضمن حدود الفهرس
   minEvidence: 12,            // شرط إضافي: لوغاريتم رجحان التطابق على المصادفة بعد احتساب كل الاتجاهات الممكنة
+  sure: 40,                   // دليل قاطع: يستحق إعادة الحكم على رقعة السماء وحدها
   focalRange: 0.035,          // البعد البؤري: ±2.5% بحسب المطلوب، وزيادة 1% احتياطاً لتقريب القيمة المكتوبة وتشوه العدسة
 };
 
@@ -222,7 +223,7 @@ function judge(ctx, st, pairs) {
  * input: { points (مرتبة من الألمع، بإحداثيات إطار الكاميرا الخام)، W، H، f35: [قيم مرشحة]، jd، cat، up (اختياري) }
  * يعيد { ok, reason, ... } مع تفاصيل كل مرحلة للتشخيص.
  */
-export function solveSky({ points, W, H, f35, jd, cat, up = null, budgetMs = 20000 }) {
+export function solveSky({ points, W, H, f35, jd, cat, up = null, budgetMs = 20000, stages = STAGES.length }) {
   const t0 = now(), log = { stages: [], triangles: 0, hypotheses: 0, refined: 0 }, px = Math.max(W, H) / 4032;
   if (points.length < RULES.minStars) return { ok: false, reason: 'few', points: points.length, log };
   // اتجاهات النجوم في إطار تاريخ الصورة
@@ -236,10 +237,17 @@ export function solveSky({ points, W, H, f35, jd, cat, up = null, budgetMs = 200
     for (const f of f35) {
       const ctx = { ...base, points: part.points, used: Math.min(part.points.length, RULES.topPoints), f0: focalPx(f, W, H), f35: f };
       const half = halfFieldDeg(ctx.f0 * 0.96, W, H);
-      for (const stage of STAGES) {
+      for (const stage of STAGES.slice(0, stages)) {
         const s0 = now(), before = log.hypotheses, r = search(ctx, cat, stage, Math.min(150, 2 * half + 1), log, expired);
         log.stages.push({ part: part.name, f35: f, mag: stage.mag, points: Math.min(stage.points, ctx.points.length), of: ctx.points.length, hypotheses: log.hypotheses - before, ms: Math.round(now() - s0) });
         if (r && (!best || r.evidence > best.evidence)) best = { ...r, ctx, f35: f, part: part.name };
+        // فرضية قاطعة لم تبلغ 60% لأن في الصورة أشجاراً أو مصابيح: يُطبّق الشرط نفسه على رقعة السماء التي تقع فيها نجومها
+        if (r && !r.ok && r.evidence >= RULES.sure) {
+          const sky = { ...ctx, points: insideHull(points, r.pairs.map(([i]) => ctx.points[i])) };
+          sky.used = Math.min(sky.points.length, RULES.topPoints);
+          const again = refine(sky, r.R, Math.log(r.cam.f / ctx.f0), nStars);
+          if (again?.ok) best = { ...again, ctx: sky, f35: f, part: 'stars' };
+        }
         if (best?.ok || expired()) break;
       }
       if (best?.ok || expired()) break;
@@ -247,7 +255,14 @@ export function solveSky({ points, W, H, f35, jd, cat, up = null, budgetMs = 200
     if (best?.ok || expired()) break;
   }
   if (!best?.ok) return { ok: false, reason: 'unknown', best: best && { matched: best.matched, total: best.total, share: best.share, evidence: best.evidence }, points: points.length, log, ms: now() - t0 };
-  return { ...finish({ ...best.ctx, points, used: base.used }, cat, { ...best, pairs: best.pairs.map(([i, j]) => [points.indexOf(best.ctx.points[i]), j]) }, up), log, ms: now() - t0 };
+  // كل نجم في الصورة لا بد أن يكون فوق الأفق. فإن وقع أكثرها تحته بحسب متجه الجاذبية فإشارة المتجه معكوسة
+  let flipped = false, conflict = 0;
+  if (up) {
+    const alt = best.pairs.map(([, j]) => dot(mulMV(best.R, [U[3 * j], U[3 * j + 1], U[3 * j + 2]]), up)), below = alt.filter((a) => a < -0.02).length, above = alt.filter((a) => a > 0.02).length;
+    if (below > above) { up = [-up[0], -up[1], -up[2]]; flipped = true; }
+    conflict = Math.min(below, above) / alt.length;        // نسبة النجوم التي تبقى تحت الأفق في الحالتين: دليل متجه لا يخص الصورة
+  }
+  return { up, flipped, conflict, ...finish({ ...best.ctx, points, used: base.used }, cat, { ...best, pairs: best.pairs.map(([i, j]) => [points.indexOf(best.ctx.points[i]), j]) }, up), log, ms: now() - t0 };
 }
 
 /**
@@ -259,10 +274,21 @@ function* partsOf(points, W, H, f, up) {
   const cam = { f, cx: W / 2, cy: H / 2, k1: 0, k2: 0 }, tried = new Set([points.length]);
   const part = (name, keep) => { const p = points.filter(keep); if (p.length < RULES.minStars || p.length > points.length - 2 || tried.has(name[0] + p.length)) return null; tried.add(name[0] + p.length); return { name, points: p }; };
   const list = [];
-  if (up) for (const h of [12, 24, 36]) list.push(part(`altitude>${h}`, (p) => dot(unproject(cam, p.x, p.y), up) > Math.sin(h * DEG)));
+  const alt = (p, sign) => sign * dot(unproject(cam, p.x, p.y), up);
+  if (up) for (const h of [12, 24, 36]) list.push(part(`altitude>${h}`, (p) => alt(p, 1) > Math.sin(h * DEG)));
   list.push(part('center', (p) => Math.abs(p.x / W - 0.5) < 0.32 && Math.abs(p.y / H - 0.5) < 0.32));
   list.push(part('x-low', (p) => p.x < 0.6 * W), part('x-high', (p) => p.x > 0.4 * W), part('y-low', (p) => p.y < 0.6 * H), part('y-high', (p) => p.y > 0.4 * H));
+  // إن كان أكثر النقاط تحت الأفق فقد تكون إشارة المتجه معكوسة: تُجرّب الإشارة الأخرى أيضاً
+  if (up && points.filter((p) => alt(p, 1) < 0).length > points.length / 2) for (const h of [12, 24]) list.push(part(`flipped>${h}`, (p) => alt(p, -1) > Math.sin(h * DEG)));
   yield* list.filter(Boolean);
+}
+
+/** النقاط الواقعة داخل المضلع المحدب المحيط بنقاط معينة */
+function insideHull(points, around) {
+  const s = [...around].sort((p, q) => p.x - q.x || p.y - q.y), turn = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const chain = (l) => l.reduce((h, p) => { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); return h; }, []).slice(0, -1);
+  const hull = [...chain(s), ...chain(s.reverse())];
+  return points.filter((p) => hull.every((a, i) => turn(a, hull[(i + 1) % hull.length], p) >= -1e-6));
 }
 
 const now = () => (globalThis.performance ? performance.now() : Date.now());

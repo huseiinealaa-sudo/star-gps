@@ -67,7 +67,7 @@ function smooth(a, w, h) {
 
 /**
  * يكشف النقاط النجمية. يعيد { points, stats }، والنقاط مرتبة من الألمع بإحداثيات الصورة الأصلية.
- * كل نقطة: { x, y, flux, snr, width, elong }.
+ * كل نقطة: { x, y, peak, flux, snr, width, elong }.
  */
 export function detectStars(rgba, W, H, opt = {}) {
   const o = { ...DETECT, ...opt }, s = Math.max(1, Math.round(Math.max(W, H) / o.target));
@@ -113,9 +113,10 @@ export function detectStars(rgba, W, H, opt = {}) {
     const snr = c.peak / S[c.at];
     if (m.elong > (snr > 12 ? o.maxElong : o.maxElong + 1)) { stats.rejected.long++; continue; }
     if (isHot(rgba, W, H, s, c.at % w, Math.floor(c.at / w))) { stats.rejected.hot++; continue; }
-    points.push({ x: m.x * s, y: m.y * s, flux: m.flux, snr, width: m.width * s, elong: m.elong });
+    points.push({ x: m.x * s, y: m.y * s, flux: m.flux, snr, peak: c.peak, width: m.width * s, elong: m.elong });
   }
-  points.sort((p, q) => q.flux - p.flux);
+  // الترتيب بقمة المرشح المطابق لا بالتدفق الكلي: في الصور الحقيقية تجمع أوراق الشجر والسحب تدفقاً كبيراً دون أن تكون نقاطاً لامعة
+  points.sort((p, q) => q.peak - p.peak || q.flux - p.flux);
   stats.found = points.length;
   return { points, stats };
 }
