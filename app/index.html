@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>صوري | سَمْت</title>
+<meta name="description" content="يحدد موقعك على الأرض من صورة لنجوم السماء، دون GPS ودون إنترنت.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="سَمْت">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no, date=no, address=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#photos">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l1.9 7.1 7.1 1.9-7.1 1.9L12 19.500l-1.900-7.100L3 10.500l7.100-1.900z"/><path class="ground" d="M3 22.500h18"/></svg>
+    <b>سَمْت</b><span>موقعك من النجوم</span>
+  </a>
+  <nav aria-label="أقسام التطبيق">
+    <a href="#photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg>صوري</a>
+    <a href="#sky"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4l1.700 5.300L18 11l-5.300 1.700L11 18l-1.700-5.300L4 11l5.300-1.700zM19 16v4M17 18h4"/></svg>سماء تجريبية</a>
+    <a href="#check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>تشخيص</a>
+  </nav>
+</header>
+
+<main>
+  <p id="broken" class="alert bad" role="alert" hidden></p>
+  <p id="update" class="alert" hidden>يوجد إصدار جديد من التطبيق. <button type="button" class="quiet">حدّث الآن</button></p>
+
+  <section id="view-photos">
+    <div id="start">
+      <h1>صوّر السماء، واعرف أين أنت</h1>
+      <p class="intro">يقرأ التطبيق مواضع النجوم في صورتك واتجاه الجاذبية المسجل معها، فيحسب موقعك على الأرض. لا يستعمل GPS، ولا يحتاج إلى إنترنت بعد أول فتح.</p>
+      <button id="choose" type="button" class="first"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg>اختر صور السماء</button>
+      <p class="note">تُعالج الصور على هذا الجهاز وحده، ولا تُرسل إلى أي مكان.</p>
+      <section class="guide">
+        <h2>كيف تصوّر السماء</h2>
+        <ol class="steps">
+          <li>اختر ليلة صافية ومكاناً مظلماً، وابتعد عن المصابيح والأشجار.</li>
+          <li>افتح الكاميرا على العدسة الأساسية <bdi dir="ltr">1x</bdi>، واترك الوضع الليلي يعمل بأطول تعريض يعرضه، حتى 10 ثوانٍ.</li>
+          <li>اضبط المؤقت على 10 ثوانٍ، واضغط زر التصوير، ثم ضع الهاتف على سطح ثابت وشاشته إلى أسفل.</li>
+          <li>كرّر ذلك حتى تصير لديك أربع صور، وأدر الهاتف ربع دورة بين كل صورتين. الدوران يلغي انحياز حساس الميل، فتصغر دائرة الخطأ كثيراً.</li>
+        </ol>
+        <p class="note">استعمل الصور الأصلية دون قص أو تعديل. ولا توجد لديك صور الآن؟ جرّب <a href="#sky">السماء التجريبية</a>.</p>
+      </section>
+    </div>
+    <div id="my-session" class="session"></div>
+  </section>
+
+  <section id="view-sky" hidden>
+    <h1>سماء تجريبية</h1>
+    <p class="intro">اختر مكاناً، فيولّد التطبيق صور سمائه كما يلتقطها الهاتف، ثم يكتشف المكان من الصور وحدها.</p>
+    <div id="demo-form"></div>
+    <div id="demo-session" class="session"></div>
+  </section>
+
+  <section id="view-check" hidden>
+    <h1>تشخيص</h1>
+    <p class="intro">كل ما قُرئ من الصورة، وكل خطوة في الحساب.</p>
+    <div id="diag-body"></div>
+  </section>
+</main>
+
+<footer>
+  <p id="offline" role="status" data-state="wait"></p>
+  <p><a href="licenses.html">مصادر البيانات ورخصها</a></p>
+</footer>
+
+<p id="say" class="unseen" aria-live="polite"></p>
+<input id="file" type="file" multiple hidden accept="image/heic,image/heif,image/jpeg,.heic,.heif,.jpg,.jpeg">
+<dialog id="tilt" aria-label="قياس ميل الهاتف"><div class="dialog-body"></div></dialog>
+<noscript><p class="alert bad">يحتاج هذا التطبيق إلى تشغيل JavaScript.</p></noscript>
+</body>
+</html>
