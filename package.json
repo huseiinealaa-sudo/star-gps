@@ -1,0 +1,12 @@
+{
+  "name": "star-gps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "يحدد موقعك على الأرض من صورة لنجوم السماء، دون GPS ودون إنترنت",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node tests/run.js",
+    "serve": "node tools/serve.js"
+  }
+}
