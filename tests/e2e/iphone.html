@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>اختبار</title>
+<style>html, body { margin: 0; background: #0b1020; } iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }</style></head>
+<body><iframe id="f" src="/star-gps/"></iframe>
+<script type="module">
+// يقود التطبيق داخل Safari ويرسل ما قاسه إلى tests/e2e/iphone.js. ليس جزءاً من التطبيق المنشور.
+const report = (m) => fetch('/__test/report', { method: 'POST', body: JSON.stringify(m) });
+const pause = (ms) => new Promise((r) => setTimeout(r, ms)), W = () => document.querySelector('#f').contentWindow;
+async function wait(f, what, ms = 90000) { const t = Date.now(); while (Date.now() - t < ms) { try { const v = f(); if (v) return v; } catch { /* الصفحة لم تجهز */ } await pause(150); } throw new Error(`انتهت المهلة: ${what}`); }
+const ready = () => wait(() => W().document.body.classList.contains('ready') && W().samt, 'جاهزية التطبيق');
+const done = (s) => wait(() => s.photos.length && s.photos.every((p) => !p.step) && !s.stale, 'معالجة الصور');
+const place = (s) => s.place && { lat: s.place.lat, lon: s.place.lon, r95: s.place.r95, gov: s.place.gov[0]?.ar, p: s.place.gov[0]?.p };
+const photo = (s, i = 0) => { const p = s.photos[i], r = p?.res; return { path: r?.path, error: p?.error, ok: r?.ok, reason: r?.reason, view: r?.view, times: r?.times, stars: r?.sol?.allMatched, points: r?.count }; };
+const errors = [];
+async function step(name, f) { const t = Date.now(); try { await report({ step: name, ...(await f()), ms: Date.now() - t }); } catch (e) { await report({ step: name, failed: String(e?.message || e), ms: Date.now() - t }); } }
+try {
+  await ready();
+  W().addEventListener('error', (e) => errors.push(e.message)); W().addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+  await report({ step: 'agent', agent: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio], offscreen: typeof OffscreenCanvas, secure: W().isSecureContext, motion: 'DeviceMotionEvent' in W(), ask: typeof W().DeviceMotionEvent?.requestPermission });
+  await step('heic', async () => {
+    const file = new (W().File)([await (await fetch('/__test/sky.heic')).arrayBuffer()], 'IMG_1201.HEIC', { type: 'image/heic' }), s = W().samt.my;
+    s.addFiles([file]); await done(s);
+    return { place: place(s), photo: photo(s) };
+  });
+  await report({ step: 'shot', name: 'heic' }); await pause(3000);
+  await step('demo', async () => {
+    W().location.hash = '#sky'; await pause(400);
+    const { demo, sky } = W().samt; demo.choose({ lat: 33.3152, lon: 44.3661 }, 'بغداد'); demo.run(); await wait(() => sky.photos.length === 4, 'توليد الصور'); await done(sky);
+    return { place: place(sky), photo: photo(sky), offscreen: W().document.querySelectorAll('.compare.truth').length };
+  });
+  await pause(1200); await report({ step: 'shot', name: 'result' }); await pause(3000);
+  W().document.querySelector('#demo-session .shots').scrollIntoView(); await pause(800); await report({ step: 'shot', name: 'photo' }); await pause(3000);
+  await step('saved', async () => { await wait(() => W().document.querySelector('#offline').dataset.state === 'ok', 'الحفظ دون اتصال'); return { files: (await (await W().caches.open('samt-files')).keys()).length }; });
+  await report({ step: 'cut' });
+  await step('offline', async () => {
+    const old = W().samt; W().location.reload(); await wait(() => W().samt && W().samt !== old && W().document.body.classList.contains('ready'), 'الفتح دون خادم');
+    return { ready: true };
+  });
+} catch (e) { await report({ step: 'fatal', failed: String(e?.message || e) }); }
+await report({ step: 'end', errors });
+</script></body></html>
