@@ -73,10 +73,14 @@ export function storedRotation(meta) {
 /** البعد البؤري بالبكسل من المكافئ لـ 35 مم: المقارنة بقطر الإطار، وهي طريقة Apple */
 export const focalPx = (f35, W, H) => f35 * Math.hypot(W, H) / DIAG35;
 
-/** إسقاط متجه في إطار الكاميرا إلى بكسل. cam: { f, cx, cy, k1, k2 }. يعيد null خلف الكاميرا */
+/**
+ * إسقاط متجه في إطار الكاميرا إلى بكسل. cam: { f, cx, cy, k1, k2 }.
+ * يعيد null خلف الكاميرا، وخارج المجال الذي يبقى فيه نموذج التشوه متزايداً (كي لا ينطوي نجم بعيد إلى داخل الإطار).
+ */
 export function project(cam, v) {
   if (v[2] <= 1e-6) return null;
   const u = v[0] / v[2], w = v[1] / v[2], r2 = u * u + w * w, d = cam.f * (1 + r2 * (cam.k1 + r2 * cam.k2));
+  if (1 + r2 * (3 * cam.k1 + 5 * r2 * cam.k2) < 0.3) return null;
   return [cam.cx + u * d, cam.cy + w * d];
 }
 
