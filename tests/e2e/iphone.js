@@ -48,6 +48,7 @@ try { sim('io', phone.udid, 'screenshot', path.join(out, 'iphone-last.png')); } 
 
 const checks = [
   ['التطبيق يعمل', !!got.agent && !got.fatal],
+  ['صورة بلا بيانات: لا موقع', !!got.nodata?.photo && !got.nodata.place && !got.nodata.photo.ok, got.nodata?.failed || got.nodata?.photo?.reason],
   ['صورة HEIC: الخطأ أقل من 3 كم', got.heic?.place && km(got.heic.place, BAGHDAD) < 3, got.heic?.place ? `${km(got.heic.place, BAGHDAD).toFixed(2)} كم، ${got.heic.photo.path}` : got.heic?.failed || got.heic?.photo?.error],
   ['سماء تجريبية بأربع صور: الخطأ أقل من 60 كم', got.demo?.place && km(got.demo.place, BAGHDAD) < 60, got.demo?.place ? `${km(got.demo.place, BAGHDAD).toFixed(1)} كم، ${(got.demo.ms / 1000).toFixed(1)} ث` : got.demo?.failed || got.demo?.photo?.error],
   ['الحفظ دون اتصال', got.saved?.files > 40, got.saved?.files ?? got.saved?.failed], ['يعمل بعد انقطاع الخادم', got.offline?.ready === true, got.offline?.failed], ['لا أخطاء', got.end && !got.end.errors.length, got.end?.errors.join(' | ')],

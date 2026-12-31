@@ -12,24 +12,34 @@ const done = (s) => wait(() => s.photos.length && s.photos.every((p) => !p.step)
 const place = (s) => s.place && { lat: s.place.lat, lon: s.place.lon, r95: s.place.r95, gov: s.place.gov[0]?.ar, p: s.place.gov[0]?.p };
 const photo = (s, i = 0) => { const p = s.photos[i], r = p?.res; return { path: r?.path, error: p?.error, ok: r?.ok, reason: r?.reason, view: r?.view, times: r?.times, stars: r?.sol?.allMatched, points: r?.count }; };
 const errors = [];
+const shot = async (name) => { await pause(900); await report({ step: 'shot', name }); await pause(2500); };
 async function step(name, f) { const t = Date.now(); try { await report({ step: name, ...(await f()), ms: Date.now() - t }); } catch (e) { await report({ step: name, failed: String(e?.message || e), ms: Date.now() - t }); } }
 try {
   await ready();
   W().addEventListener('error', (e) => errors.push(e.message)); W().addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
   await report({ step: 'agent', agent: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio], offscreen: typeof OffscreenCanvas, secure: W().isSecureContext, motion: 'DeviceMotionEvent' in W(), ask: typeof W().DeviceMotionEvent?.requestPermission });
+  await shot('start');
+  await step('nodata', async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), g = c.getContext('2d'); g.fillStyle = '#101418'; g.fillRect(0, 0, 1200, 900); g.fillStyle = '#fff'; for (let i = 0; i < 30; i++) g.fillRect(1200 * Math.random(), 900 * Math.random(), 3, 3);
+    const s = W().samt.my; s.addFiles([new (W().File)([await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))], 'IMG_1200.JPG', { type: 'image/jpeg' })]); await done(s);
+    return { place: place(s), photo: photo(s) };
+  });
+  await shot('nodata'); W().samt.my.clear(); await pause(500);
   await step('heic', async () => {
     const file = new (W().File)([await (await fetch('/__test/sky.heic')).arrayBuffer()], 'IMG_1201.HEIC', { type: 'image/heic' }), s = W().samt.my;
     s.addFiles([file]); await done(s);
     return { place: place(s), photo: photo(s) };
   });
-  await report({ step: 'shot', name: 'heic' }); await pause(3000);
+  await shot('heic');
+  W().document.querySelector('#my-session .panel, #my-session canvas')?.scrollIntoView(); await shot('map');
   await step('demo', async () => {
     W().location.hash = '#sky'; await pause(400);
     const { demo, sky } = W().samt; demo.choose({ lat: 33.3152, lon: 44.3661 }, 'بغداد'); demo.run(); await wait(() => sky.photos.length === 4, 'توليد الصور'); await done(sky);
     return { place: place(sky), photo: photo(sky), offscreen: W().document.querySelectorAll('.compare.truth').length };
   });
-  await pause(1200); await report({ step: 'shot', name: 'result' }); await pause(3000);
-  W().document.querySelector('#demo-session .shots').scrollIntoView(); await pause(800); await report({ step: 'shot', name: 'photo' }); await pause(3000);
+  await shot('result');
+  W().document.querySelector('#demo-session .shots').scrollIntoView(); await shot('photo');
+  W().location.hash = '#check'; await shot('check');
   await step('saved', async () => { await wait(() => W().document.querySelector('#offline').dataset.state === 'ok', 'الحفظ دون اتصال'); return { files: (await (await W().caches.open('samt-files')).keys()).length }; });
   await report({ step: 'cut' });
   await step('offline', async () => {

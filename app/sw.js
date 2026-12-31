@@ -26,7 +26,7 @@ const FILES = {/*precache*/
   'ui/map.js': '4625db19370de8a6',
   'ui/panel.js': '00fb9fd1b666370d',
   'ui/photo.js': '249159a922fa4677',
-  'ui/session.js': 'b548b15fe22dc575',
+  'ui/session.js': 'eb32c3341cc77fd0',
   'ui/text.js': '4cdb2823ed4a1cdb',
   'ui/tilt.js': 'ba0adc21f343e488',
   'worker.js': '55a222366ac55db9',

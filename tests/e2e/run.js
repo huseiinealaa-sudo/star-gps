@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serve } from '../../tools/serve.js';
 import { at } from '../helpers.js';
+import { BAGHDAD, DEFAULTS, makePhotos } from './photos.js';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const name = arg('browser', 'chromium'), shots = arg('shots', null), only = arg('only', null);
@@ -12,7 +13,7 @@ function find() { for (const from of [at('package.json'), '/opt/node-tools/node_
 const pw = find(), browser = await pw[name].launch();
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
-const BAGHDAD = { lat: 33.3152, lon: 44.3661 }, km = (a, b) => { const r = Math.PI / 180, s = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742.02 * Math.asin(Math.sqrt(s)); };
+const km = (a, b) => { const r = Math.PI / 180, s = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742.02 * Math.asin(Math.sqrt(s)); };
 const tests = [];
 const test = (title, fn) => tests.push([title, fn]);
 const ok = (v, why) => { if (!v) throw new Error(why); };
@@ -28,29 +29,12 @@ async function open({ clean = true } = {}) {
   await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
   return { server, url, ctx, page, errors, requests, async close() { await ctx.close(); server.closeAllConnections?.(); server.close(); } };
 }
-const snap = async (t, n) => { if (shots) { await t.page.waitForTimeout(500); await t.page.screenshot({ path: path.join(shots, `${name}-${n}.png`), fullPage: true }); } };
+// caret: وإلا أضافت أداة الاختبار نمطاً داخل الصفحة، فيرفضه Content-Security-Policy في WebKit
+const snap = async (t, n) => { if (shots) { await t.page.waitForTimeout(500); await t.page.screenshot({ path: path.join(shots, `${name}-${n}.png`), fullPage: true, caret: 'initial' }); } };
 
-/** يولّد في الصفحة صور سماء بملفات JPEG وبياناتها، ويعيدها إلى Node كي تُرفع كما يرفعها المستخدم */
+/** يولّد الصور في الصفحة ويعيدها إلى Node كي تُرفع كما يرفعها المستخدم */
 async function photos(page, options) {
-  const list = await page.evaluate(async (o) => {
-    const [{ prepareCatalog }, { renderSky, makeRng }, { accelFromUp, focalPx }, { buildTiff, insertExif }] = await Promise.all(['solve', 'skygen', 'camera', 'exif-write'].map((m) => import(`./core/${m}.js`)));
-    const cat = prepareCatalog(await (await fetch('./data/sky.json')).json()), W = 4032, H = 3024, g = makeRng(o.seed), out = [], b = o.bias.map((d) => d * Math.PI / 180);
-    for (let i = 0; i < o.count; i++) {
-      const start = o.utc + i * 30000, c = new OffscreenCanvas(W, H);
-      let up = [0, 0, 1], rgba;
-      if (o.dots) { rgba = new Uint8ClampedArray(4 * W * H); for (let k = 0; k < rgba.length; k += 4) { rgba[k] = rgba[k + 1] = rgba[k + 2] = 18 + 5 * Math.random(); rgba[k + 3] = 255; } for (let n = 0; n < o.dots; n++) { const x = 20 + g.int(W - 40), y = 20 + g.int(H - 40), a = 60 + 190 * g.u(); for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const q = 4 * ((y + dy) * W + x + dx), v = a * Math.exp(-(dx * dx + dy * dy) / 4.5); rgba[q] += v; rgba[q + 1] += v; rgba[q + 2] += v; } } } else {
-        const r = renderSky({ W, H, cat, jd: (start + 1500) / 86400000 + 2440587.5, lat: o.lat, lon: o.lon, alt: 87, az: 40, roll: 20 + 90 * i, cam: { f: focalPx(26, W, H) * 1.005, cx: W / 2, cy: H / 2, k1: 0.008, k2: -0.004 }, limit: 4.8, sigma: 2.2, level: 18, fwhm: 3, exposure: 3, missing: 0.05, falseShare: 0.05, seed: o.seed + i });
-        rgba = r.rgba; up = r.truth.up;
-      }
-      c.getContext('2d').putImageData(new ImageData(rgba, W, H), 0, 0);
-      let bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 })).arrayBuffer());
-      const a = accelFromUp(up).map((v, k) => v + b[k] + 0.15 * Math.PI / 180 * g.gauss());
-      if (!o.strip) bytes = insertExif(bytes, buildTiff({ make: 'Apple', model: 'iPhone 14', orientation: 6, localMs: start + 3 * 3600000, offset: o.offset === undefined ? '+03:00' : o.offset, exposure: 3, iso: 1600, fnumber: 1.5, focal: 5.7, f35: 26, width: W, height: H, accel: o.noAccel ? undefined : a, makerNote: o.noAccel ? null : undefined, gps: o.gps }));
-      let s = ''; for (let k = 0; k < bytes.length; k += 32768) s += String.fromCharCode(...bytes.subarray(k, k + 32768));
-      out.push({ data: btoa(s), up });
-    }
-    return out;
-  }, { count: 1, seed: 5, bias: [0, 0, 0], utc: Date.UTC(2026, 11, 28, 18, 30, 15), ...BAGHDAD, ...options });
+  const list = await page.evaluate(makePhotos, { ...DEFAULTS, ...options });
   return list.map((x, i) => ({ up: x.up, file: { name: `IMG_${1200 + i}.JPG`, mimeType: 'image/jpeg', buffer: Buffer.from(x.data, 'base64') } }));
 }
 const upload = (page, files) => page.setInputFiles('#file', files);
@@ -60,21 +44,25 @@ const placeOf = (page, key = 'my') => page.evaluate((k) => { const p = samt[k].p
 /* ───── الاختبارات ───── */
 test('أربع صور مدوّرة ببيانات آيفون: الموقع والمحافظة والمدن، ثم GPS للمقارنة فقط', async () => {
   const t = await open({ clean: false }), { page } = t, gps = { lat: 30.5085, lon: 47.7804, acc: 5 };            // إحداثيات البصرة عمداً: يجب ألا تجذب النتيجة
-  const made = await photos(page, { count: 4, bias: [0.5, -0.4, 0], gps });
-  // يقيس أطول توقف لخيط الصفحة أثناء المعالجة
-  await page.evaluate(() => { globalThis.gap = 0; let last = performance.now(); setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - last); last = n; }, 10); document.querySelector('#file').addEventListener('change', () => { gap = 0; last = performance.now(); });      // نقل الملفات من أداة الاختبار إلى المتصفح لا يُحسب
-    globalThis.order = []; const s = samt.my, p = s.onPlace.bind(s), g = s.onGps.bind(s); s.onPlace = (x) => { order.push('place'); p(x); }; s.onGps = (x) => { order.push('gps'); g(x); }; });
-  await upload(page, made.map((m) => m.file)); await settled(page); await page.waitForSelector('.compare.gps');
-  const p = await placeOf(page), d = km(p, BAGHDAD), body = await page.innerText('#my-session'), gap = await page.evaluate(() => gap), order = await page.evaluate(() => order.join());
+  // تُولَّد الملفات في الصفحة نفسها، كي لا يُحسب نقلها من أداة الاختبار إلى المتصفح توقفاً
+  await page.evaluate(`(async (o) => {
+    const list = await (${makePhotos})(o), dt = new DataTransfer(); list.forEach((x, i) => dt.items.add(new File([Uint8Array.from(atob(x.data), (c) => c.charCodeAt(0))], 'IMG_120' + i + '.JPG', { type: 'image/jpeg' }))); globalThis.picked = dt.files;
+    const s = samt.my, p = s.onPlace.bind(s), g = s.onGps.bind(s); globalThis.order = []; s.onPlace = (x) => { order.push('place'); p(x); }; s.onGps = (x) => { order.push('gps'); g(x); };
+  })(${JSON.stringify({ ...DEFAULTS, count: 4, bias: [0.5, -0.4, 0], gps })})`);
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { const t0 = performance.now(); let last = t0; globalThis.stalls = []; setInterval(() => { const n = performance.now(); stalls.push([Math.round(n - last), Math.round(last - t0)]); last = n; }, 10); const f = document.querySelector('#file'); f.files = picked; f.dispatchEvent(new Event('change', { bubbles: true })); });
+  await settled(page); await page.waitForSelector('.compare.gps');
+  const worst = (await page.evaluate(() => stalls)).sort((a, b) => b[0] - a[0]).slice(0, 5), gap = worst[0][0], order = await page.evaluate(() => order.join());
+  const p = await placeOf(page), d = km(p, BAGHDAD), body = await page.innerText('#my-session');
   ok(d < 25, `الخطأ ${d.toFixed(1)} كم`); ok(p.gov === 'بغداد', `المحافظة ${p.gov}`); ok(p.r95 < 30, `الدائرة ${p.r95}`);
   ok(/المحافظة الأرجح/.test(body) && /الثقة/.test(body) && /المدن داخل دائرة الخطأ/.test(body) && /الأقضية المحتملة/.test(body), 'أجزاء النتيجة ناقصة');
   ok(/إحداثيات GPS المكتوبة في الصورة/.test(body) && /4[45]\d كم/.test(await page.innerText('.compare.gps')), 'مقارنة GPS غائبة'); ok(order === 'place,gps', `الترتيب ${order}`);
   const report = await page.evaluate(() => samt.diag.report()); ok(!/30\.508|47\.780/.test(report), 'نص التشخيص يحوي GPS');
   await snap(t, 'result'); await page.click('nav a[href="#check"]'); await page.waitForSelector('#diag-body .step'); await snap(t, 'check');
   ok(/AccelerationVector/.test(await page.innerText('#diag-body')) && /شرط القبول/.test(await page.innerText('#diag-body')), 'شاشة التشخيص ناقصة');
-  ok(gap < 250, `توقفت الصفحة ${gap.toFixed(0)} ملّي ثانية`);
+  ok(gap < 250, `أطول توقفات الصفحة [المدة، البداية]: ${JSON.stringify(worst)}`);
   ok(!t.errors.length, t.errors.join('\n')); await t.close();
-  return `الخطأ ${d.toFixed(1)} كم، والدائرة ${p.r95.toFixed(0)} كم، ${p.gov} بثقة ${Math.round(100 * p.p)}%، وأطول توقف للصفحة ${gap.toFixed(0)} ملّي ثانية`;
+  return `الخطأ ${d.toFixed(1)} كم، والدائرة ${p.r95.toFixed(0)} كم، ${p.gov} بثقة ${Math.round(100 * p.p)}%، وأطول توقف للصفحة ${gap} ملّي ثانية`;
 });
 
 test('السماء التجريبية دون أي اتصال بعد أول فتح', async () => {
@@ -83,7 +71,7 @@ test('السماء التجريبية دون أي اتصال بعد أول فت�
   const saved = await page.evaluate(async () => (await (await caches.open('samt-files')).keys()).length), listed = (fs.readFileSync(at('app', 'sw.js'), 'utf8').match(/^ {2}'/gm) || []).length;
   ok(saved === listed, `حُفظ ${saved} من ${listed}`);
   // يُغلق الخادم نفسه، لا الشبكة وحدها
-  t.server.closeAllConnections(); await new Promise((r) => t.server.close(r)); await t.ctx.setOffline(true).catch(() => {});
+  t.server.closeAllConnections(); await new Promise((r) => t.server.close(r)); if (name !== 'webkit') await t.ctx.setOffline(true);      // في WebKit يعطّل هذا الأمر إعادة الفتح نفسها، والخادم مغلق على كل حال
   await page.reload(); await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
   await page.click('nav a[href="#sky"]'); await page.fill('.search input', 'الموصل'); await page.click('.found button'); await snap(t, 'sky');
   await page.click('.demo-options .first'); await page.waitForFunction(() => samt.sky.photos.length === 4, null, { timeout: 60000 }); await settled(page, 'sky');

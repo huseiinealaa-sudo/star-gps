@@ -60,7 +60,7 @@ export class Session {
 
   onMessage(p, m) {
     if (m.type === 'step') p.step = m.step;
-    if (m.type === 'preview') p.bitmap = m.bitmap;
+    if (m.type === 'preview') { p.bitmap = m.bitmap; p.thumb = null; }
     if (m.type === 'photo') { p.res = m; p.step = null; }
     if (m.type === 'error') { p.error = m.message; p.step = null; }
     const done = m.type === 'photo' || m.type === 'error';
@@ -153,8 +153,8 @@ export class Session {
   renderStrip() {
     this.shots.hidden = !this.photos.length;
     fill(this.strip, this.photos.map((x, i) => {
-      const state = x.step ? 'busy' : x.error || !x.res?.ok ? 'bad' : x.res.tilt === 'ok' ? 'good' : 'warn', c = h('canvas', { width: 108, height: 144 });
-      if (x.bitmap) { const k = Math.max(108 / x.bitmap.width, 144 / x.bitmap.height); c.getContext('2d').drawImage(x.bitmap, 54 - x.bitmap.width * k / 2, 72 - x.bitmap.height * k / 2, x.bitmap.width * k, x.bitmap.height * k); }
+      const state = x.step ? 'busy' : x.error || !x.res?.ok ? 'bad' : x.res.tilt === 'ok' ? 'good' : 'warn', c = x.thumb || h('canvas', { width: 108, height: 144 });
+      if (x.bitmap && !x.thumb) { const k = Math.max(108 / x.bitmap.width, 144 / x.bitmap.height); c.getContext('2d').drawImage(x.bitmap, 54 - x.bitmap.width * k / 2, 72 - x.bitmap.height * k / 2, x.bitmap.width * k, x.bitmap.height * k); x.thumb = c; }      // تُرسم مرة واحدة
       return h(`button.thumb.${state}`, { type: 'button', 'aria-pressed': String(x.id === this.current), 'aria-label': `الصورة ${i + 1}: ${statusOf(x)}`, onclick: () => this.select(x.id) }, c, h('span', String(i + 1)));
     }), this.key === 'my' && h('button.thumb.more', { type: 'button', onclick: () => this.app.pick() }, icon('plus'), h('small', 'أضف صوراً')));
   }
