@@ -1,0 +1,36 @@
+// أدوات مشتركة لاختبارات محاكي الآيفون. تعمل على جهاز Mac فيه Xcode.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import { serve } from '../../tools/serve.js';
+
+export const sim = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 420000 });
+
+/** أحدث آيفون متاح، أو الإصدار المطلوب في IOS=18. يشغّله وينتظر جاهزيته */
+export function bootPhone() {
+  const all = JSON.parse(sim('list', 'devices', 'available', '--json')).devices;
+  const list = Object.entries(all).flatMap(([os, l]) => l.filter((d) => /^iPhone \d+( Pro)?$/.test(d.name)).map((d) => ({ ...d, os: os.replace(/^.*iOS-/, '').replace(/-/g, '.') }))).filter((d) => /^\d/.test(d.os)).sort((a, b) => parseFloat(b.os) - parseFloat(a.os));
+  console.log(`المتاح: ${[...new Set(list.map((d) => d.os))].join(', ')}`);
+  const phone = list.find((d) => !process.env.IOS || d.os.startsWith(process.env.IOS));
+  if (!phone) throw new Error('لا يوجد محاكي مناسب');
+  console.log(`${phone.name}, iOS ${phone.os}`);
+  if (phone.state !== 'Booted') sim('boot', phone.udid);
+  sim('bootstatus', phone.udid, '-b');
+  return phone;
+}
+
+/**
+ * يخدم التطبيق ومعه صفحة تقوده. files: مسارات الصفحات والملفات الإضافية تحت /__test/.
+ * onReport تستقبل ما ترسله الصفحة. وcut() تقطع التطبيق وحده وتُبقي قناة التقارير.
+ */
+export async function host(files, onReport) {
+  let cut = false;
+  const { server, port } = await serve(0, (req, res, url) => {
+    if (!url.pathname.startsWith('/__test/')) { if (cut) req.socket.destroy(); return cut; }
+    const name = url.pathname.slice(8);
+    if (name === 'report') { let body = ''; req.on('data', (d) => { body += d; }).on('end', () => { res.end('ok'); onReport(JSON.parse(body)); }); return true; }
+    if (!files[name]) { res.writeHead(404).end(); return true; }
+    res.writeHead(200, { 'content-type': name.endsWith('.heic') ? 'image/heic' : 'text/html; charset=utf-8' }); fs.createReadStream(files[name]).pipe(res);
+    return true;
+  });
+  return { url: `http://localhost:${port}/__test/`, cut: () => { cut = true; }, close: () => { server.closeAllConnections(); server.close(); } };
+}

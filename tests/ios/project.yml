@@ -1,0 +1,19 @@
+# مشروع Xcode يولّده xcodegen: اختبار واجهة يضغط الأزرار في Safari، ولا يحوي تطبيقاً
+name: Picker
+options:
+  bundleIdPrefix: test.samt
+targets:
+  PickerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [PickerTests.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGN_IDENTITY: "-"
+schemes:
+  Picker:
+    build:
+      targets: { PickerUITests: [test] }
+    test:
+      targets: [PickerUITests]
