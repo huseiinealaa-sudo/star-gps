@@ -115,10 +115,11 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.addEventListener('message', ({ data }) => { if (data?.type === 'saved') saved(); if (data?.type === 'progress' && offline.dataset.state !== 'ok') tell('wait', `أحفظ التطبيق للعمل دون إنترنت: ${Math.round(100 * data.done / data.total)}%`); });
   const saved = () => { tell('ok', 'محفوظ، ويعمل دون إنترنت'); navigator.storage?.persist?.().catch(() => {}); };
   navigator.serviceWorker.register(new URL('./sw.js', import.meta.url), { type: 'classic', updateViaCache: 'none' }).then((reg) => {
+    if (!reg) throw new Error('blocked');
     if (reg.active && !reg.installing) saved(); else navigator.serviceWorker.ready.then(saved);
     // إصدار جديد: يُحفظ في الخلفية، ويعمل عند الفتح التالي
     reg.addEventListener('updatefound', () => { const w = reg.installing, had = !!navigator.serviceWorker.controller; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) { const el = $('#update'); el.hidden = false; $('button', el).onclick = () => { w.postMessage({ type: 'now' }); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); }; } if (w.state === 'redundant' && offline.dataset.state !== 'ok') tell('off', 'لم يُحفظ التطبيق بعد. أعد فتح الصفحة والإنترنت متصل'); }); });
-  }, () => tell('off', 'هذا المتصفح لا يحفظ التطبيق للعمل دون إنترنت'));
+  }).catch(() => tell('off', 'هذا المتصفح لا يحفظ التطبيق للعمل دون إنترنت'));
 } else tell('off', 'هذا المتصفح لا يحفظ التطبيق للعمل دون إنترنت');
 
 globalThis.samt = { app, my, sky, demo, diag };          // للتشخيص والاختبار من وحدة التحكم

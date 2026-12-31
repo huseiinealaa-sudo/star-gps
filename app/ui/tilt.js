@@ -13,7 +13,8 @@ export async function askMotion() {
  * ثم يتحقق منها الحساب مرة ثانية من شرط أن تكون النجوم فوق الأفق.
  */
 export function upOf(a, apple) { const n = Math.hypot(...a) * (apple ? -1 : 1); return a.map((v) => v / n); }
-const isApple = () => typeof DeviceMotionEvent.requestPermission === 'function' || /iP(hone|ad|od)/.test(navigator.userAgent);
+// وجود requestPermission لا يدل على Apple: صار في Chromium أيضاً. وiPadOS يعرّف نفسه جهاز Mac بشاشة لمس
+const isApple = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
 
 /**
  * يقيس الميل. tell({ state: 'wait' | 'measure' | 'moved', left }) يُستدعى مع كل تغير، وsignal يلغي القياس.

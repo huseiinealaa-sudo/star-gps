@@ -2,6 +2,7 @@
 import { $, h, fill, icon, km, latText, lonText, num } from './text.js';
 import { panel } from './panel.js';
 import { StarMap } from './map.js';
+import { mapCredit } from './session.js';
 import { distanceKm } from '../core/geo.js';
 
 const plain = (s) => s.replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').trim();
@@ -17,7 +18,7 @@ export class Demo {
     this.sensor = choice('حساس الميل', [['real', 'كحساس الهاتف'], ['ideal', 'مثالي بلا خطأ']]);
     this.go = h('button.first', { type: 'button', disabled: true, onclick: () => this.run() }, icon('sky'), 'ولّد السماء واكتشف المكان');
     this.status = h('p.status.busy', { hidden: true });
-    fill(root, h('div.demo-side', h('div.search', this.input, this.found, h('button.second', { type: 'button', onclick: () => this.random() }, 'مكان عشوائي')), this.map.el, this.chosen), h('div.demo-options', this.shots.el, this.sensor.el, this.go, this.status));
+    fill(root, h('div.demo-side', h('div.search', this.input, this.found, h('button.second', { type: 'button', onclick: () => this.random() }, 'مكان عشوائي')), this.map.el, this.chosen, mapCredit()), h('div.demo-options', this.shots.el, this.sensor.el, this.go, this.status));
   }
   setMaps(maps) {
     this.maps = maps; this.map.api.setMaps(maps);

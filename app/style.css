@@ -152,6 +152,7 @@ form.time { flex-basis: 100%; display: grid; gap: 13px; max-width: 420px; paddin
 form.time label:not(.check) { display: grid; gap: 4px; }
 input[type="datetime-local"], input[type="search"], select { width: 100%; min-height: 48px; padding: 8px 13px; font-size: 1.0625rem; color: var(--text); background: #0b1224; border: 1.5px solid #46568a; border-radius: 10px; appearance: none; -webkit-appearance: none; }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--dim) 0), linear-gradient(-45deg, transparent 50%, var(--dim) 0); background-size: 6px 6px; background-position: 14px 55%, 20px 55%; background-repeat: no-repeat; }
+select[dir="ltr"] { background-position: calc(100% - 20px) 55%, calc(100% - 14px) 55%; }
 .check { display: flex; align-items: flex-start; gap: 10px; }
 input[type="checkbox"] { width: 22px; height: 22px; margin-block-start: 4px; accent-color: var(--star); flex: none; }
 
@@ -203,6 +204,11 @@ footer { max-width: 1180px; margin: 44px auto 0; padding: 14px var(--side) 22px;
 #offline { display: inline-flex; align-items: center; gap: 7px; }
 #offline[data-state="ok"] { color: var(--good); }
 #offline .icon { width: 18px; height: 18px; }
+
+.credit { display: block; margin-block-start: 6px; font-size: .78rem; }
+.page { padding-block-end: 40px; }
+.source { max-width: 72ch; margin-block-start: 32px; }
+.source .kv th { width: 30%; }
 
 /* الشاشات الواسعة: النص يمين الخريطة */
 @media (min-width: 760px) {

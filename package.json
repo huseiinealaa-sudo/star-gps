@@ -7,6 +7,8 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node tests/run.js",
-    "serve": "node tools/serve.js"
+    "test:browser": "node tests/e2e/run.js",
+    "serve": "node tools/serve.js",
+    "precache": "node tools/precache.js"
   }
 }

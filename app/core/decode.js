@@ -73,15 +73,22 @@ export async function decodeImage(file, meta) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-/** الطريق الثالث: مكتبة libheif المضمّنة، لمتصفح لا يفك HEIC. تطبّق دوران الحاوية دائماً */
-export async function decodeHeif(bytes, meta) {
+/** مكتبة libheif المضمّنة: بايتات HEIC إلى بكسلات RGBA. تطبّق دوران الحاوية دائماً. تعمل في Node أيضاً */
+export async function heifPixels(bytes) {
   const { default: create } = await import('../vendor/libheif/libheif-bundle.mjs');
   const lib = await create(), list = new lib.HeifDecoder().decode(bytes);
   if (!list?.length) throw new Error('heif');
-  const im = list[0], w = im.get_width(), h = im.get_height(), data = new ImageData(w, h);
-  await new Promise((ok, no) => im.display(data, (r) => (r ? ok() : no(new Error('heif')))));
+  const im = list[0], w = im.get_width(), h = im.get_height(), out = { data: new Uint8ClampedArray(4 * w * h), width: w, height: h };
+  await new Promise((ok, no) => im.display(out, (r) => (r ? ok() : no(new Error('heif')))));
   for (const x of list) x.free?.();
-  const c = canvasOf(w, h);
-  c.getContext('2d').putImageData(data, 0, 0);
-  return { ...(await rasterize(c, w, h, meta, true)), path: 'libheif' };
+  return out;
+}
+
+/** الطريق الثالث، لمتصفح لا يفك HEIC */
+export async function decodeHeif(bytes, meta) {
+  const p = await heifPixels(bytes), c = canvasOf(p.width, p.height);
+  c.getContext('2d').putImageData(new ImageData(p.data, p.width, p.height), 0, 0);
+  const r = await rasterize(c, p.width, p.height, meta, true);
+  c.width = c.height = 0;
+  return { ...r, path: 'libheif' };
 }

@@ -18,7 +18,7 @@ export class Session {
   build() {
     this.resultText = h('div.result-text'); this.resultMore = h('div.result-more'); this.legend = h('div.legend');
     this.map = panel('map', 'خريطة الموقع ودائرة الخطأ', (canvas, opt) => new StarMap(canvas, opt), [['plus', 'تكبير', (m) => m.zoom(1.7)], ['minus', 'تصغير', (m) => m.zoom(1 / 1.7)], ['home', 'العودة إلى النتيجة', () => this.fitMap()]]);
-    this.result = h('section.result', { hidden: true }, this.resultText, h('div.map-side', this.map.el, this.legend), this.resultMore);
+    this.result = h('section.result', { hidden: true }, this.resultText, h('div.map-side', this.map.el, this.legend, mapCredit()), this.resultMore);
 
     this.view = panel('photo', 'الصورة وفوقها خطوط الكوكبات وأسماء النجوم', (canvas, opt) => new PhotoView(canvas, opt), [['plus', 'تكبير', (v) => v.zoom(1.7)], ['minus', 'تصغير', (v) => v.zoom(1 / 1.7)]]);
     this.strip = h('div.strip', { role: 'group', 'aria-label': 'الصور' }); this.info = h('div.info');
@@ -79,7 +79,7 @@ export class Session {
     if (this.photos.some((p) => p.step)) return;
     const first = !this.place;
     this.place = place; this.stale = false; this.renderResult(); this.fitMap(); this.app.changed(this);
-    if (place) this.app.say(`${headline(place.city)}. دائرة الخطأ ${km(place.r95)}.`);
+    if (place) this.app.say(`${headline(place)}. دائرة الخطأ ${km(place.r95)}.`);
     if (place && first) this.result.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   onGps(list) { this.gps = this.place ? list : []; this.renderResult(); this.fitMap(); this.app.changed(this); }
@@ -101,10 +101,10 @@ export class Session {
     const c = p.city, inIraq = p.inIraq > 0.04, top = inIraq ? p.gov[0] : p.countries[0], n = p.photos.filter((x) => !x.dropped).length, nums = new Map(this.photos.map((x, i) => [x.id, i + 1]));
     fill(this.resultText,
       h('p.lead', this.stale ? 'أحدّث النتيجة' : `النتيجة من ${plural(n, NOUNS.photo)}`),
-      h('h2', headline(c)),
+      h('h2', headline(p)),
       h('p.coords', `${latText(p.lat)}، ${lonText(p.lon)}`, h('button.quiet', { type: 'button', onclick: (e) => copy(e.currentTarget, `${num(p.lat, 5)}, ${num(p.lon, 5)}`) }, 'نسخ')),
       h('dl.facts',
-        fact(inIraq ? 'المحافظة الأرجح' : 'الدولة الأرجح', top ? top.ar : 'البحر', top && [h('span.meter', { style: { '--p': String(top.p) } }), `الثقة ${pct(top.p)}`]),
+        fact(inIraq ? 'المحافظة الأرجح' : 'الدولة الأرجح', top ? top.ar : 'البحر', top && [h('span.meter', { style: { '--p': String(top.p) } }), `الثقة ${pct(top.p)}`, inIraq && p.centre.gov && p.centre.gov !== top.ar && `. مركز الدائرة نفسه في محافظة ${p.centre.gov}، لكن نصيب محافظة ${top.ar} من الدائرة أكبر.`]),
         fact('دائرة الخطأ المتوقع', `نصف قطرها ${km(p.r95)}`, `مكانك داخلها باحتمال 95%، وضمن ${km(p.r50)} من مركزها باحتمال 50%`),
         fact('أقرب مدينة كبيرة', c ? c.ar : 'لا توجد', c && `على بعد ${km(c.km)}${c.country && c.country !== 'العراق' ? `، ${c.country}` : ''}`)),
       this.truthLine(), this.gpsLines(nums), this.notes(p, n));
@@ -119,7 +119,6 @@ export class Session {
     if (!inIraq) return bars('الدول المحتملة', out.slice(0, 5));
     return [
       bars('المحافظات المحتملة', [...p.gov, ...out].sort((a, b) => b.p - a.p).filter((x, i) => i < 1 || x.p >= 0.02).slice(0, 6)),
-      p.centre.gov && p.gov[0] && p.centre.gov !== p.gov[0].ar && h('p.note', `مركز الدائرة نفسه يقع في محافظة ${p.centre.gov}، لكن الدائرة تغطي مساحة أكبر من محافظة ${p.gov[0].ar}، فهي الأرجح.`),
       bars('الأقضية المحتملة', p.dist.filter((x, i) => i < 1 || x.p >= 0.04).slice(0, 6), (x) => `محافظة ${x.gov}`),
     ];
   }
@@ -220,10 +219,11 @@ const ADVICE = { heic: 'حدّث نظام الهاتف، أو غيّر صيغة 
 export const statusOf = (p) => (p.step ? STEPS[p.step] : p.error ? 'تعذرت قراءتها' : !p.res?.ok ? 'لم أتعرّف على السماء' : p.res.tilt === 'ok' ? 'تعرّفت على نجومها' : 'ينقصها اتجاه الجاذبية');
 const fact = (t, v, more) => h('div', h('dt', t), h('dd', h('strong', v), more && h('small', more)));
 const swatch = (k, t) => h('span', h(`i.${k}`), t);
+export const mapCredit = () => h('small.credit', 'بيانات الخريطة: ', ltr('© OpenStreetMap contributors'), '، ', ltr('Natural Earth'));
 export const filesHelp = () => h('ol.steps', h('li', 'افتح الصورة في تطبيق «الصور» واضغط زر المشاركة.'), h('li', 'اختر «حفظ في الملفات».'), h('li', 'ارجع إلى هنا واضغط «اختر من الملفات»، ثم «اختيار ملف»، وحدد الصورة.'));
 
-/** «في بغداد أو قربها» أو «على بعد 34 كم شمال غربي بغداد» */
-export const headline = (c) => (!c ? 'في عرض البحر' : c.km < 12 ? `في ${c.ar} أو قربها` : `على بعد ${km(c.km)} ${c.dir} ${c.ar}`);
+/** «في بغداد أو قربها» أو «على بعد 34 كم شمال غربي بغداد». ودائرة واسعة لا تسمح إلا بـ «في محيط بغداد» */
+export const headline = ({ city: c, r50, r95 }) => (!c ? 'في عرض البحر' : r95 > 60 && c.km < r50 ? `في محيط ${c.ar}` : c.km < 12 ? `في ${c.ar} أو قربها` : `على بعد ${km(c.km)} ${c.dir} ${c.ar}`);
 export async function copy(button, text) {
   const old = button.textContent;
   try { await navigator.clipboard.writeText(text); button.textContent = 'نُسخ'; } catch { button.textContent = 'تعذر النسخ'; }
