@@ -12,7 +12,8 @@ const done = (s) => wait(() => s.photos.length && s.photos.every((p) => !p.step)
 const place = (s) => s.place && { lat: s.place.lat, lon: s.place.lon, r95: s.place.r95, gov: s.place.gov[0]?.ar, p: s.place.gov[0]?.p };
 const photo = (s, i = 0) => { const p = s.photos[i], r = p?.res; return { path: r?.path, error: p?.error, ok: r?.ok, reason: r?.reason, view: r?.view, times: r?.times, stars: r?.sol?.allMatched, points: r?.count }; };
 const errors = [];
-const shot = async (name) => { await pause(900); await report({ step: 'shot', name }); await pause(2500); };
+// شاشة المحاكي تتأخر عن الصفحة ثوانيَ على الأجهزة البطيئة، فتُمهل قبل اللقطة
+const shot = async (name) => { await pause(6000); await report({ step: 'shot', name }); await pause(1500); };
 // الصفحة والإطار على خيط واحد، فتأخر المؤقت هنا هو توقف واجهة التطبيق
 let stalls = [], tick = performance.now();
 setInterval(() => { const n = performance.now(); stalls.push(Math.round(n - tick)); tick = n; }, 10);

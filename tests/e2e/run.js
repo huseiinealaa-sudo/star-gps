@@ -139,10 +139,10 @@ async function run(i) {
   const [title, fn] = chosen[i], t0 = Date.now();
   try { const note = await fn(); lines[i] = `✔ ${title} (${((Date.now() - t0) / 1000).toFixed(1)} ث)${note ? `\n    ${note}` : ''}`; } catch (e) { failed++; lines[i] = `✘ ${title}\n    ${String(e.stack || e).split('\n').slice(0, 12).join('\n    ')}`; }
 }
-// الأول وحده لأنه يقيس توقف الصفحة، ثم البقية ثلاثة ثلاثة
-if (chosen.length) await run(0);
+// الأول يقيس توقف الصفحة، فيعمل وحده وبعد البقية: أول استعمال لمتصفح على جهاز جديد يتوقف ريثما تُقرأ مكتباته من القرص
 const rest = chosen.map((_, i) => i).slice(1);
 await Promise.all([0, 1, 2].map(async () => { while (rest.length) await run(rest.shift()); }));
+if (chosen.length) await run(0);
 console.log(lines.join('\n'));
 console.log(`\n${name} ${browser.version()}: ${failed ? `فشل ${failed}` : 'نجحت كل الاختبارات'}`);
 await browser.close();
