@@ -29,8 +29,13 @@ async function open({ clean = true } = {}) {
   await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
   return { server, url, ctx, page, errors, requests, async close() { await ctx.close(); server.closeAllConnections?.(); server.close(); } };
 }
-// caret: وإلا أضافت أداة الاختبار نمطاً داخل الصفحة، فيرفضه Content-Security-Policy في WebKit
-const snap = async (t, n) => { if (shots) { await t.page.waitForTimeout(500); await t.page.screenshot({ path: path.join(shots, `${name}-${n}.png`), fullPage: true, caret: 'initial' }); } };
+/** لقطة. تضيف أداة الاختبار أثناءها نمطاً إلى الصفحة فيرفضه Content-Security-Policy في WebKit، وهذه الرسالة وحدها لا تُحسب خطأً */
+const snap = async (t, n) => {
+  if (!shots) return;
+  await t.page.waitForTimeout(500); const from = t.errors.length;
+  await t.page.screenshot({ path: path.join(shots, `${name}-${n}.png`), fullPage: true }); await t.page.waitForTimeout(50);
+  const kept = t.errors.splice(from).filter((e) => !/^Refused to apply a stylesheet/.test(e)); t.errors.push(...kept);
+};
 
 /** يولّد الصور في الصفحة ويعيدها إلى Node كي تُرفع كما يرفعها المستخدم */
 async function photos(page, options) {
