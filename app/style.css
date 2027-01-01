@@ -201,6 +201,7 @@ dialog::backdrop { background: #050811cc; }
 .count-text { text-align: center; font-weight: 500; margin-block-end: 12px; }
 
 footer { max-width: 1180px; margin: 44px auto 0; padding: 14px var(--side) 22px; border-block-start: 1px solid var(--line); color: var(--dim); font-size: .92rem; display: flex; flex-wrap: wrap; gap: 4px 22px; justify-content: space-between; }
+#keep { flex-basis: 100%; max-width: 62ch; }
 #offline { display: inline-flex; align-items: center; gap: 7px; }
 #offline[data-state="ok"] { color: var(--good); }
 #offline .icon { width: 18px; height: 18px; }

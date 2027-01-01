@@ -113,7 +113,7 @@ const offline = $('#offline'), tell = (state, text) => { offline.dataset.state =
 if ('serviceWorker' in navigator && window.isSecureContext) {
   tell('wait', 'أحفظ التطبيق للعمل دون إنترنت');
   navigator.serviceWorker.addEventListener('message', ({ data }) => { if (data?.type === 'saved') saved(); if (data?.type === 'progress' && offline.dataset.state !== 'ok') tell('wait', `أحفظ التطبيق للعمل دون إنترنت: ${Math.round(100 * data.done / data.total)}%`); });
-  const saved = () => { tell('ok', 'محفوظ، ويعمل دون إنترنت'); navigator.storage?.persist?.().catch(() => {}); };
+  const saved = () => { tell('ok', 'محفوظ، ويعمل دون إنترنت'); $('#keep').hidden = navigator.standalone !== false; navigator.storage?.persist?.().catch(() => {}); };      // standalone تُعرّفها iOS وحدها: false داخل Safari
   navigator.serviceWorker.register(new URL('./sw.js', import.meta.url), { type: 'classic', updateViaCache: 'none' }).then((reg) => {
     if (!reg) throw new Error('blocked');
     if (reg.active && !reg.installing) saved(); else navigator.serviceWorker.ready.then(saved);

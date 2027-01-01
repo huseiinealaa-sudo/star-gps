@@ -2,7 +2,7 @@
 // كل ملف يُحفظ ببصمته SHA-256: لا يُقبل ملف ناقص أو من إصدار آخر، ولا يُنزّل من جديد ما لم يتغير.
 // القائمة التالية يكتبها الأمر: npm run precache
 const FILES = {/*precache*/
-  'app.js': '098c29a9093519b9',
+  'app.js': '24f5dbbef4b5c531',
   'core/astro.js': '8cabde308e2f4fbf',
   'core/camera.js': '101a4bb01197f7c4',
   'core/decode.js': 'c3d524b5bba339c9',
@@ -16,10 +16,10 @@ const FILES = {/*precache*/
   'core/skygen.js': 'fe48af77f3273a40',
   'core/solve.js': '91aaab394e0df51b',
   'core/vec.js': '6aaa79f7b0d499c0',
-  'index.html': 'c2ea60f1185237e7',
+  'index.html': 'f5ad16100e888886',
   'licenses.html': 'f1d6b4a88bfa5d5c',
   'manifest.webmanifest': 'a60afde3542ca9c2',
-  'style.css': '366d628635cfd277',
+  'style.css': '4ae0c03071e92c9b',
   'ui/demo.js': 'b51065e9b23fc323',
   'ui/diag.js': '7e77e8f82d0d850a',
   'ui/gestures.js': '70daed743eae4774',

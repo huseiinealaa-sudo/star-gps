@@ -15,12 +15,13 @@ const errors = [];
 // شاشة المحاكي تتأخر عن الصفحة ثوانيَ على الأجهزة البطيئة، فتُمهل قبل اللقطة
 const shot = async (name) => { await pause(6000); await report({ step: 'shot', name }); await pause(1500); };
 // الصفحة والإطار على خيط واحد، فتأخر المؤقت هنا هو توقف واجهة التطبيق
-let stalls = [], tick = performance.now();
-setInterval(() => { const n = performance.now(); stalls.push(Math.round(n - tick)); tick = n; }, 10);
-async function step(name, f) { const t = Date.now(); stalls = []; try { const r = await f(); await report({ step: name, ...r, ms: Date.now() - t, stalls: stalls.sort((a, b) => b - a).slice(0, 5) }); } catch (e) { await report({ step: name, failed: String(e?.message || e), ms: Date.now() - t }); } }
+let stalls = [], events = [], zero = 0, tick = performance.now();
+setInterval(() => { const n = performance.now(); if (n - tick > 100) stalls.push([Math.round(n - tick), Math.round(tick - zero)]); tick = n; }, 10);
+async function step(name, f) { const t = Date.now(); stalls = []; events = []; zero = performance.now(); try { const r = await f(); await report({ step: name, ...r, ms: Date.now() - t, stalls, events }); } catch (e) { await report({ step: name, failed: String(e?.message || e), ms: Date.now() - t }); } }
 try {
   await ready();
   W().addEventListener('error', (e) => errors.push(e.message)); W().addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+  for (const s of [W().samt.my, W().samt.sky]) { const f = s.onMessage.bind(s); s.onMessage = (p, m) => { events.push([Math.round(performance.now() - zero), m.step || m.type]); f(p, m); }; }
   await report({ step: 'agent', agent: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio], offscreen: typeof OffscreenCanvas, secure: W().isSecureContext, motion: 'DeviceMotionEvent' in W(), ask: typeof W().DeviceMotionEvent?.requestPermission });
   await shot('start');
   await step('nodata', async () => {
@@ -29,11 +30,15 @@ try {
     return { place: place(s), photo: photo(s) };
   });
   await shot('nodata'); W().samt.my.clear(); await pause(500);
-  await step('heic', async () => {
-    const file = new (W().File)([await (await fetch('/__test/sky.heic')).arrayBuffer()], 'IMG_1201.HEIC', { type: 'image/heic' }), s = W().samt.my;
-    s.addFiles([file]); await done(s);
-    return { place: place(s), photo: photo(s) };
-  });
+  // ثلاث مرات: الأولى تشمل إحماء النظام، والباقيتان تبيّنان السرعة المعتادة
+  for (const name of ['heic', 'heic2', 'heic3']) {
+    W().samt.my.clear(); await pause(400);
+    await step(name, async () => {
+      const file = new (W().File)([await (await fetch('/__test/sky.heic')).arrayBuffer()], 'IMG_1201.HEIC', { type: 'image/heic' }), s = W().samt.my;
+      s.addFiles([file]); await done(s);
+      return { place: place(s), photo: photo(s) };
+    });
+  }
   await shot('heic');
   W().document.querySelector('#my-session .panel, #my-session canvas')?.scrollIntoView(); await shot('map');
   await step('demo', async () => {
