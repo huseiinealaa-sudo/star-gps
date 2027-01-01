@@ -42,9 +42,14 @@ jobs:
           path: shots
           retention-days: 7
 
+  # الصورة xcode-27 فيها iOS 27، وmacos-latest فيها iOS 26
   iphone:
-    name: محاكي الآيفون
-    runs-on: macos-latest
+    name: محاكي الآيفون ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [xcode-27, macos-latest]
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -58,7 +63,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shots-iphone
+          name: shots-iphone-${{ matrix.image }}
           path: shots
           retention-days: 7
 

@@ -34,7 +34,7 @@ export async function host(files, onReport) {
   const { server, port } = await serve(0, (req, res, url) => {
     if (!url.pathname.startsWith('/__test/')) { if (cut) req.socket.destroy(); return cut; }
     const name = url.pathname.slice(8);
-    if (name === 'report') { let body = ''; req.on('data', (d) => { body += d; }).on('end', () => { res.end('ok'); onReport(JSON.parse(body)); }); return true; }
+    if (name === 'report') { let body = ''; req.on('data', (d) => { body += d; }).on('end', () => { onReport(JSON.parse(body)); res.end('ok'); }); return true; }      // الرد بعد المعالجة: تنتظر الصفحة حتى تُلتقط اللقطة
     if (!files[name]) { res.writeHead(404).end(); return true; }
     res.writeHead(200, { 'content-type': name.endsWith('.heic') ? 'image/heic' : 'text/html; charset=utf-8' }); fs.createReadStream(files[name]).pipe(res);
     return true;

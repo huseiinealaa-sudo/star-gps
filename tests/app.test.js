@@ -53,7 +53,7 @@ test('صورة HEIC ببنية صور الآيفون: من بايتات المل
   const cat = prepareCatalog(json('app', 'data', 'sky.json')), maps = loadMaps(json('app', 'data', 'world.json'), json('app', 'data', 'iraq.json'));
   const applied = appliedCode(meta, px.width, px.height, true), { points } = detectStars(px.data, px.width, px.height);
   const sol = solvePhoto({ points, view: { w: px.width, h: px.height, applied }, inputs: inputsOf(meta), cat }), place = locate([{ ...sol, id: 1 }], maps), km = distanceKm(place.lat, place.lon, 33.3152, 44.3661);
-  record(12, 'إضافي: ملف HEIC كامل ببنية صور الآيفون، يُفك بالمكتبة المضمّنة', 'الخطأ أقل من 3 كم مع ميل معروف', `${km.toFixed(2)} كم، والمحافظة الأرجح ${place.gov[0].ar}`, km < 3);
+  record(12, 'إضافي: ملف HEIC كامل ببنية صور الآيفون، يُفك بالمكتبة المضمّنة', 'الخطأ أقل من 3 كم مع ميل معروف', `${km.toFixed(2)} كم، ومركز النتيجة في ${place.centre.gov}`, km < 3);
   assert.ok(km < 3, `${km} كم`);
   assert.equal(place.centre.gov, 'بغداد');
 });
