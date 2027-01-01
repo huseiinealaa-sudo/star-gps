@@ -20,7 +20,7 @@ for (const accept of rounds) {
       await report({ step: 'photo', accept, name: p.file.name, type: p.file.type, size: p.file.size, format: m?.format, width: m?.width, height: m?.height, orientation: m?.orientation, container: m?.containerOrientation, accel: m?.accel, tags: m?.tags, hasGps: r?.hasGps, path: r?.path, ok: r?.ok, reason: r?.reason, tilt: r?.tilt, place: r?.sol?.place, error: p.error });
     }
   }
-  s.clear();
+  s.clear(); W().scrollTo(0, 0);      // التطبيق ينزل إلى النتيجة، فيبقى زر الاختيار فوق الشاشة ولا تصله الضغطة التالية
 }
 await report({ step: 'end' });
 </script></body></html>
