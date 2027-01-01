@@ -10,13 +10,14 @@ final class HomeTests: Touch {
     func shot(_ name: String) { ask("SHOT \(name)", wait: 6) }
     func named(_ what: String, _ e: XCUIElement) { say("NAME \(what): \(e.label)") }
 
-    /// صف «إضافة إلى الشاشة الرئيسية» في لوحة المشاركة: قد يكون تحت «عرض المزيد»، وقد يحتاج إلى تمرير
+    /// صف «إضافة إلى الشاشة الرئيسية» في لوحة المشاركة: قد يكون تحت «عرض المزيد»، وقد يحتاج إلى تمرير.
+    /// والمطابقة تامة لأن نص الإرشاد أسفل التطبيق يحوي العبارة نفسها
     func homeRow() -> XCUIElement? {
         // اللوحة تظهر فارغة أولاً على الأجهزة البطيئة، والتمرير قبل امتلائها يغلقها
-        _ = find("label == 'نسخ' OR label == 'Copy' OR label CONTAINS 'عرض المزيد' OR label == 'View More'", in: every(safari), timeout: 90)
+        _ = find("label == 'نسخ' OR label == 'Copy' OR label == 'عرض المزيد' OR label == 'View More'", in: every(safari), timeout: 90)
         for i in 0..<7 {
-            if let e = find("label CONTAINS 'الشاشة الرئيسية' OR label CONTAINS 'الصفحة الرئيسية' OR label CONTAINS[c] 'Home Screen'", in: every(safari), timeout: i == 0 ? 10 : 3), e.isHittable { return e }
-            if let more = find("label CONTAINS 'عرض المزيد' OR label == 'View More'", in: every(safari), timeout: 1), more.isHittable { named("more", more); tapCenter(more); sleep(2) } else { safari.swipeUp(); sleep(1) }
+            if let e = find("label IN {'إضافة إلى الشاشة الرئيسية', 'إضافة إلى الصفحة الرئيسية', 'Add to Home Screen'}", in: every(safari), timeout: i == 0 ? 10 : 3), e.isHittable { return e }
+            if let more = find("label == 'عرض المزيد' OR label == 'View More'", in: every(safari), timeout: 1), more.isHittable { named("more", more); tapCenter(more); sleep(2) } else { safari.swipeUp(); sleep(1) }
         }
         return nil
     }
