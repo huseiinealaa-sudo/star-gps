@@ -71,9 +71,15 @@ final class HomeTests: Touch {
         say("WEB-HINT \(find("label CONTAINS 'سبعة أيام'", in: every(web), timeout: 2) != nil)")
         shot("online")
 
+        ask("DISK saved")
+        // كما يفعل المستخدم: خروج إلى الشاشة الرئيسية ثم عودة، ثم إغلاق تام والخادم ما زال يعمل
+        XCUIDevice.shared.press(.home); sleep(8); ask("DISK background")
+        web.terminate(); sleep(2); ask("STEP reopen")
+        guard launchIcon(), first(choose, in: web.buttons, timeout: 60) != nil else { ask("LOG"); return XCTFail("لم يُفتح ثانيةً مع الخادم") }
+        sleep(5); ask("DISK reopened"); ask("LOG", wait: 20)
         ask("CUT")
-        web.terminate(); sleep(2)
-        guard launchIcon(), first(choose, in: web.buttons, timeout: 60) != nil else { dump("offline", web); shot("offline"); return XCTFail("لم يُفتح بعد قطع الخادم") }
+        XCUIDevice.shared.press(.home); sleep(3); web.terminate(); sleep(2)
+        guard launchIcon(), first(choose, in: web.buttons, timeout: 60) != nil else { dump("offline", web); shot("offline"); ask("DISK offline"); ask("LOG", wait: 20); return XCTFail("لم يُفتح بعد قطع الخادم") }
         say("OFFLINE true"); shot("offline")
 
         // سماء تجريبية كاملة بلا خادم

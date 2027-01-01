@@ -37,10 +37,10 @@ export async function openUrl(phone, url) {
  * يخدم التطبيق ومعه صفحة تقوده. files: مسارات الصفحات والملفات الإضافية تحت /__test/.
  * onReport تستقبل ما ترسله الصفحة. وcut() تقطع التطبيق وحده وتُبقي قناة التقارير.
  */
-export async function host(files, onReport) {
+export async function host(files, onReport, onRequest = () => {}) {
   let cut = false;
   const { server, port } = await serve(0, (req, res, url) => {
-    if (!url.pathname.startsWith('/__test/')) { if (cut) req.socket.destroy(); return cut; }
+    if (!url.pathname.startsWith('/__test/')) { onRequest(url.pathname, cut); if (cut) req.socket.destroy(); return cut; }
     const name = url.pathname.slice(8);
     if (name === 'report') { let body = ''; req.on('data', (d) => { body += d; }).on('end', () => { onReport(JSON.parse(body)); res.end('ok'); }); return true; }      // الرد بعد المعالجة: تنتظر الصفحة حتى تُلتقط اللقطة
     if (!files[name]) { res.writeHead(404).end(); return true; }
