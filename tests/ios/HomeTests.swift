@@ -13,7 +13,7 @@ final class HomeTests: Touch {
     /// صف «إضافة إلى الشاشة الرئيسية» في لوحة المشاركة: قد يكون تحت «عرض المزيد»، وقد يحتاج إلى تمرير
     func homeRow() -> XCUIElement? {
         for i in 0..<7 {
-            if let e = find("label CONTAINS 'الشاشة الرئيسية' OR label CONTAINS[c] 'Home Screen'", in: every(safari), timeout: i == 0 ? 10 : 3), e.isHittable { return e }
+            if let e = find("label CONTAINS 'الشاشة الرئيسية' OR label CONTAINS 'الصفحة الرئيسية' OR label CONTAINS[c] 'Home Screen'", in: every(safari), timeout: i == 0 ? 10 : 3), e.isHittable { return e }
             if let more = find("label CONTAINS 'عرض المزيد' OR label == 'View More'", in: every(safari), timeout: 1), more.isHittable { named("more", more); tapCenter(more); sleep(2) } else { safari.swipeUp(); sleep(1) }
         }
         return nil

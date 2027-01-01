@@ -16,7 +16,7 @@ const FILES = {/*precache*/
   'core/skygen.js': 'fe48af77f3273a40',
   'core/solve.js': '91aaab394e0df51b',
   'core/vec.js': '6aaa79f7b0d499c0',
-  'index.html': '3d586fb991742c7c',
+  'index.html': '33a83eee70aca6dc',
   'licenses.html': 'f1d6b4a88bfa5d5c',
   'manifest.webmanifest': 'a60afde3542ca9c2',
   'style.css': '4ae0c03071e92c9b',
