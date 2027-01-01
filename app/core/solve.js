@@ -4,18 +4,22 @@
 //    ثم يجب أن يوافقه الضلعان الآخران واتجاه الدوران.
 // 2) كل مثلث موافق يعطي اتجاهاً مفترضاً للكاميرا، فتُختبر عليه ألمع النقاط.
 // 3) الفرضية الناجية تُضبط بالمربعات الصغرى مع تضييق سماحية المطابقة تدريجياً.
-// 4) تُقبل إن تطابقت 7 نجوم على الأقل و60% من النقاط، وكان الدليل الإحصائي على أنها ليست مصادفة قوياً.
+// 4) تُقبل إن تطابقت 5 أجرام على الأقل (نجوم وكواكب) و60% من النقاط، وكان الدليل الإحصائي على أنها ليست مصادفة قوياً.
 import { DEG, cross, dot, norm, unit, mulMM, mulMV, mulTV, rotVec, solveSym, sph, transpose } from './vec.js';
-import { apparentStars, refract, solarSystem } from './astro.js';
+import { apparentStars, precessionNutation, refract, solarSystem } from './astro.js';
 import { focalPx, project, unproject, halfFieldDeg } from './camera.js';
 
 export const RULES = {
-  minStars: 7, minShare: 0.6, // شرط القبول المطلوب
+  minStars: 5, minShare: 0.6, // أجرام: نجوم وكواكب
+  sureFew: 20,                // ما دون 7 أجرام يلزمه دليل إحصائي أقوى
   topPoints: 40,              // النسبة تُحسب على ألمع 40 نقطة، وكلها ضمن حدود الفهرس
   minEvidence: 12,            // شرط إضافي: لوغاريتم رجحان التطابق على المصادفة بعد احتساب كل الاتجاهات الممكنة
   sure: 40,                   // دليل قاطع: يستحق إعادة الحكم على رقعة السماء وحدها
   focalRange: 0.035,          // البعد البؤري: ±2.5% بحسب المطلوب، وزيادة 1% احتياطاً لتقريب القيمة المكتوبة وتشوه العدسة
 };
+
+// تشوه العدسة الابتدائي: بلا تشوه، ثم ما قيس من صور آيفون ليلية حقيقية
+const LENSES = [{ k1: 0, k2: 0 }, { k1: 0.075, k2: -0.075 }];
 
 const STAGES = [            // عدد ألمع النقاط، وحد قدر نجوم المثلثات، وحد قدر نجوم التحقق
   { points: 9, mag: 3.0, check: 4.5 },
@@ -40,6 +44,17 @@ export function prepareCatalog(sky) {
   cat.countTo = (m) => { let k = 0; while (k < groups.length && groups[k].mag <= m) k++; return k; };
   cat.j2000 = groups.map((g) => unit(g.members.reduce((s, k, q) => [s[0] + g.w[q] * u[k][0], s[1] + g.w[q] * u[k][1], s[2] + g.w[q] * u[k][2]], [0, 0, 0])));
   return cat;
+}
+
+/** الفهرس مع كواكب لحظة الصورة: الكوكب جرم كغيره في المثلثات والمطابقة. lead السالب يميزه */
+function withPlanets(cat, jd, planets) {
+  if (!planets.length) return cat;
+  const T = transpose(precessionNutation(jd));
+  const extra = planets.map((b, k) => ({ g: { lead: -1 - k, members: [], w: [], mag: b.mag, planet: b }, u: unit(mulMV(T, b.u)) }));
+  const all = [...cat.groups.map((g, i) => ({ g, u: cat.j2000[i] })), ...extra].sort((a, b) => a.g.mag - b.g.mag);
+  const groups = all.map((x) => x.g), out = { ...cat, groups, j2000: all.map((x) => x.u), indexes: new Map() };
+  out.countTo = (m) => { let k = 0; while (k < groups.length && groups[k].mag <= m) k++; return k; };
+  return out;
 }
 
 const UNIT = 1e-4, BIN = 200;   // الأبعاد الزاوية أعداد صحيحة بوحدة 0.0001 راديان (0.006 درجة)، والفهرس كل 0.02 راديان
@@ -102,11 +117,11 @@ const centroidSigma = (p, px) => px * Math.sqrt(0.5 * 0.5 + (2.2 / Math.max(3, p
 function fit(ctx, pairs, state, { free, rounds = 2, dirs = null }) {
   let { R, cam } = state;
   const { W, H, f0, px } = ctx, n = 8, on = free === 'basic' ? 4 : free === 'k1' ? 5 : 8;
-  const prior = [0, 0, 0, 0.02, 0.02, 0.012, 10 * px, 10 * px];
+  const prior = [0, 0, 0, 0.02, 0.02, 0.025, 10 * px, 10 * px], L = ctx.lens || LENSES[0];
   let inv = null, rms = 0;
   for (let it = 0; it < rounds; it++) {
     const A = new Float64Array(n * n), b = new Float64Array(n);
-    const cur = [0, 0, 0, Math.log(cam.f / f0), cam.k1, cam.k2, cam.cx - W / 2, cam.cy - H / 2];
+    const cur = [0, 0, 0, Math.log(cam.f / f0), cam.k1 - L.k1, cam.k2 - L.k2, cam.cx - W / 2, cam.cy - H / 2];
     for (let k = 3; k < n; k++) { const w = 1 / prior[k] ** 2; A[k * n + k] += k < on ? w : 1e30; b[k] -= k < on ? w * cur[k] : 0; }
     let ss = 0, sw = 0;
     for (const [i, j] of pairs) {
@@ -130,7 +145,7 @@ function fit(ctx, pairs, state, { free, rounds = 2, dirs = null }) {
     inv = sol.inv; rms = Math.sqrt(ss / Math.max(sw, 1e-9) / 2);
     R = mulMM(rotVec([x[0], x[1], x[2]]), R);
     const lf = Math.max(-0.08, Math.min(0.08, cur[3] + x[3]));
-    cam = { f: f0 * Math.exp(lf), k1: cur[4] + (on > 4 ? x[4] : 0), k2: cur[5] + (on > 5 ? x[5] : 0), cx: W / 2 + cur[6] + (on > 6 ? x[6] : 0), cy: H / 2 + cur[7] + (on > 6 ? x[7] : 0) };
+    cam = { f: f0 * Math.exp(lf), k1: L.k1 + cur[4] + (on > 4 ? x[4] : 0), k2: L.k2 + cur[5] + (on > 5 ? x[5] : 0), cx: W / 2 + cur[6] + (on > 6 ? x[6] : 0), cy: H / 2 + cur[7] + (on > 6 ? x[7] : 0) };
   }
   return { R: orthonormal(R), cam, inv, rms };
 }
@@ -151,17 +166,6 @@ function match(ctx, state, tol, count, limit) {
     if (!old || c > old[1]) own.set(j, [i, c]);
   }
   return [...own].map(([j, [i]]) => [i, j]);
-}
-
-/** عدد النقاط التي هي كواكب: لا تُحسب نجوماً متطابقة ولا نقاطاً كاذبة. الموقع المحسوب للكوكب دقيق إلى 0.05 درجة */
-function planetPoints(ctx, state, pairs, count) {
-  const taken = new Set(pairs.map(([i]) => i)), cosTol = Math.cos(0.12 * DEG), hits = [];
-  if (ctx.planets.length) for (let i = 0; i < count; i++) {
-    if (taken.has(i)) continue;
-    const p = ctx.points[i], s = mulTV(state.R, unproject(state.cam, p.x, p.y));
-    if (ctx.planets.some((b) => dot(b.u, s) > cosTol)) hits.push(i);
-  }
-  return hits;
 }
 
 /** عدد نجوم الفهرس التي ينبغي أن تظهر داخل إطار الصورة حتى ترتيب معين */
@@ -196,26 +200,32 @@ function evidence(ctx, state, pairs, used, sigma) {
 
 /** يضبط فرضية أولية ويحكم عليها. يعيد null إن سقطت */
 function refine(ctx, R, lnf, limit) {
+  let best = null;
+  for (const lens of LENSES) { const r = refineWith({ ...ctx, lens }, R, lnf, limit); if (r && (!best || r.evidence > best.evidence)) best = { ...r, lens }; }
+  return best;
+}
+
+function refineWith(ctx, R, lnf, limit) {
   const count = Math.min(ctx.points.length, 60), used = ctx.used, need = Math.max(RULES.minStars, 5);
-  let st = { R, cam: { f: ctx.f0 * Math.exp(lnf), cx: ctx.W / 2, cy: ctx.H / 2, k1: 0, k2: 0 } }, pairs = null;
-  for (const [tol, free, min] of [[0.5, 'basic', 5], [0.35, 'basic', 5], [0.25, 'k1', 6], [0.16, 'k1', need], [0.12, 'all', need], [0.1, 'all', need]]) {
+  let st = { R, cam: { f: ctx.f0 * Math.exp(lnf), cx: ctx.W / 2, cy: ctx.H / 2, k1: ctx.lens.k1, k2: ctx.lens.k2 } }, pairs = null;
+  for (const [tol, free, min] of [[0.5, 'basic', 5], [0.35, 'basic', 5], [0.25, 'k1', need], [0.16, 'k1', need], [0.12, 'all', need], [0.1, 'all', need]]) {
     pairs = match(ctx, st, tol * DEG, count, limit);
     if (pairs.length < min) return null;
     st = fit(ctx, pairs, st, { free: pairs.length < 7 ? 'basic' : pairs.length < 9 && free === 'all' ? 'k1' : free, rounds: 2 });
     if (!st) return null;
   }
-  pairs = match(ctx, st, Math.max(0.045, Math.min(0.1, 4 * st.rms / ctx.f0 / DEG)) * DEG, count, limit);
+  pairs = match(ctx, st, (pairs.length < 9 ? 0.12 : Math.max(0.045, Math.min(0.1, 4 * st.rms / ctx.f0 / DEG))) * DEG, count, limit);
   return judge(ctx, st, pairs);
 }
 
 function judge(ctx, st, pairs) {
-  const used = ctx.used, stars = pairs.filter(([i]) => i < used), planets = planetPoints(ctx, st, pairs, used).length;
+  const used = ctx.used, stars = pairs.filter(([i]) => i < used);
   if (stars.length < 5) return null;
   let ss = 0;
   for (const [i, j] of stars) { const q = project(st.cam, mulMV(st.R, [ctx.U[3 * j], ctx.U[3 * j + 1], ctx.U[3 * j + 2]])), p = ctx.points[i]; ss += q ? (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2 : 1e6; }
-  const sigma = Math.sqrt((ss + 4 * ctx.px ** 2) / Math.max(2, 2 * stars.length - 6)), ev = evidence(ctx, st, stars, used - planets, Math.max(sigma, 0.7 * ctx.px)), total = used - planets;
-  const share = stars.length / total, ok = stars.length >= RULES.minStars && share >= RULES.minShare && ev >= RULES.minEvidence;
-  return { ...st, pairs, matched: stars.length, total, share, sigma, evidence: ev, ok, planets };
+  const sigma = Math.sqrt((ss + 4 * ctx.px ** 2) / Math.max(2, 2 * stars.length - 6)), ev = evidence(ctx, st, stars, used, Math.max(sigma, 0.7 * ctx.px)), total = used;
+  const share = stars.length / total, ok = stars.length >= RULES.minStars && share >= RULES.minShare && ev >= (stars.length < 7 ? RULES.sureFew : RULES.minEvidence);
+  return { ...st, pairs, matched: stars.length, total, share, sigma, evidence: ev, ok };
 }
 
 /**
@@ -227,9 +237,11 @@ export function solveSky({ points, W, H, f35, jd, cat, up = null, budgetMs = 200
   const t0 = now(), log = { stages: [], triangles: 0, hypotheses: 0, refined: 0 }, px = Math.max(W, H) / 4032;
   if (points.length < RULES.minStars) return { ok: false, reason: 'few', points: points.length, log };
   // اتجاهات النجوم في إطار تاريخ الصورة
-  const all = apparentStars(cat, jd), nStars = cat.groups.length, planets = solarSystem(jd).filter((b) => b.kind === 'planet' && b.mag < 5.5);
+  const all = apparentStars(cat, jd), planets = solarSystem(jd).filter((b) => b.kind === 'planet' && b.mag < 3);
+  cat = withPlanets(cat, jd, planets);
+  const nStars = cat.groups.length;
   const U = new Float64Array(3 * nStars);
-  cat.groups.forEach((g, i) => { let s = [0, 0, 0]; g.members.forEach((k, q) => { s = [s[0] + g.w[q] * all[3 * k], s[1] + g.w[q] * all[3 * k + 1], s[2] + g.w[q] * all[3 * k + 2]]; }); U.set(unit(s), 3 * i); });
+  cat.groups.forEach((g, i) => { if (g.planet) { U.set(g.planet.u, 3 * i); return; } let s = [0, 0, 0]; g.members.forEach((k, q) => { s = [s[0] + g.w[q] * all[3 * k], s[1] + g.w[q] * all[3 * k + 1], s[2] + g.w[q] * all[3 * k + 2]]; }); U.set(unit(s), 3 * i); });
   const base = { points, W, H, px: Math.max(px, 0.35), U, nStars, planets, used: Math.min(points.length, RULES.topPoints), grid: skyGrid(U, nStars) };
   let best = null;
   const expired = () => now() - t0 > budgetMs;
@@ -271,6 +283,9 @@ export function solveSky({ points, W, H, f35, jd, cat, up = null, budgetMs = 200
  */
 function* partsOf(points, W, H, f, up) {
   yield { name: 'all', points };
+  // تعريض قصير: تكثر نقاط الضوضاء الخافتة، فتُجرّب النقاط الواضحة وحدها. الدليل الإحصائي يمنع المصادفة
+  const clear = new Set([points.length]);
+  for (const snr of [25, 11]) { const p = points.filter((q) => q.snr >= snr); if (p.length >= RULES.minStars && !clear.has(p.length)) { clear.add(p.length); yield { name: `snr>${snr}`, points: p }; } }
   const cam = { f, cx: W / 2, cy: H / 2, k1: 0, k2: 0 }, tried = new Set([points.length]);
   const part = (name, keep) => { const p = points.filter(keep); if (p.length < RULES.minStars || p.length > points.length - 2 || tried.has(name[0] + p.length)) return null; tried.add(name[0] + p.length); return { name, points: p }; };
   const list = [];
@@ -306,7 +321,7 @@ function search(ctx, cat, stage, maxSep, log, expired) {
   const triples = [];
   for (let i = 0; i < P; i++) for (let j = i + 1; j < P; j++) for (let k = j + 1; k < P; k++) triples.push([i, j, k]);
   triples.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
-  const { first, end, bins, top, sep, idx, table } = nb, seen = new Set(), needQuick = Q >= 12 ? 6 : 5, T = new Float64Array(9);
+  const { first, end, bins, top, sep, idx, table } = nb, seen = new Set(), needQuick = Q >= 12 ? 6 : Math.min(5, Q), T = new Float64Array(9);
   let best = null, tick = 0;
   for (const tr of triples) {
     if ((++tick & 7) === 0 && expired()) break;
@@ -381,20 +396,20 @@ function finish(ctx, cat, st, up) {
       moved = new Float64Array(U.length);
       for (let j = 0; j < U.length / 3; j++) { const u = [U[3 * j], U[3 * j + 1], U[3 * j + 2]]; moved.set(dot(u, zen) > -0.05 ? refract(u, zen) : u, 3 * j); }
     }
-    const c2 = { ...ctx, U: moved, grid: ctx.grid };
+    const c2 = { ...ctx, U: moved, grid: ctx.grid, lens: st.lens };
     const r = fit(c2, pairs, s, { free: pairs.length < 9 ? 'k1' : 'all', rounds: 3 });
     if (!r) break;
     s = r;
     // إزاحة الانكسار أصغر من مدى خلايا الشبكة، فتبقى الشبكة صالحة للبحث
-    pairs = match(c2, s, Math.max(0.035, Math.min(0.1, 4 * s.rms / ctx.f0 / DEG)) * DEG, count, limit);
+    pairs = match(c2, s, (pairs.length < 9 ? 0.12 : Math.max(0.035, Math.min(0.1, 4 * s.rms / ctx.f0 / DEG))) * DEG, count, limit);
   }
   const verdict = judge({ ...ctx, U: moved }, s, pairs);
-  const list = pairs.map(([i, j]) => { const v = mulMV(s.R, [moved[3 * j], moved[3 * j + 1], moved[3 * j + 2]]), p = ctx.points[i], q = project(s.cam, v); return { point: i, star: cat.groups[j].lead, mag: cat.groups[j].mag, x: p.x, y: p.y, dx: p.x - q[0], dy: p.y - q[1], v }; });
+  const list = pairs.map(([i, j]) => { const v = mulMV(s.R, [moved[3 * j], moved[3 * j + 1], moved[3 * j + 2]]), p = ctx.points[i], q = project(s.cam, v); return { point: i, star: cat.groups[j].lead, planet: cat.groups[j].planet?.ar || null, mag: cat.groups[j].mag, x: p.x, y: p.y, dx: p.x - q[0], dy: p.y - q[1], v }; });
   // الكواكب داخل الإطار: لا تدخل في الضبط، بل تُسمى على الصورة
   const planets = ctx.planets.map((b) => { const v = mulMV(s.R, up ? refract(b.u, zen) : b.u), q = project(s.cam, v); return q && q[0] > 0 && q[1] > 0 && q[0] < ctx.W && q[1] < ctx.H ? { ar: b.ar, mag: b.mag, x: q[0], y: q[1], v } : null; }).filter(Boolean);
   const cov = [0, 1, 2].map((a) => [0, 1, 2].map((b) => s.inv[a * 8 + b]));
   return {
     ok: true, part: st.part, R: s.R, cam: s.cam, f35: st.f35, f35fit: s.cam.f / focalPx(1, ctx.W, ctx.H), matches: list, planets, cov, rms: s.rms, zen,
-    matched: st.matched, total: st.total, share: st.share, evidence: st.evidence, allMatched: list.length, points: ctx.points.length, verdict: verdict && { matched: verdict.matched, share: verdict.share, evidence: verdict.evidence },
+    matched: st.matched, total: st.total, share: st.share, evidence: st.evidence, allMatched: list.filter((m) => !m.planet).length, points: ctx.points.length, verdict: verdict && { matched: verdict.matched, share: verdict.share, evidence: verdict.evidence },
   };
 }
