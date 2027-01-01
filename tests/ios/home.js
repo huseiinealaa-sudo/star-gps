@@ -21,8 +21,8 @@ const code = await runTouch(phone, 'HomeTests', (line) => {
   if (!m) return;
   if (m[1] === 'SHOT') shoot(phone, out, `home-${m[2]}`);
   else if (m[1] === 'CUT') web.cut();
+  else if (m[1] === 'BACK') web.cut(false);
   else if (m[1] === 'DISK') console.log(`#قرص ${m[2]}\n${sh(`find '${data}' \\( -ipath '*serviceworker*' -o -ipath '*CacheStorage*' \\) -type f -exec ls -lT {} + 2>/dev/null | sed 's#${data}##' | tail -40`)}`);
-  else if (m[1] === 'LOG') console.log(`#سجل\n${sh(`xcrun simctl spawn ${phone.udid} log show --last 4m --style compact --predicate 'subsystem == "com.apple.WebKit" AND (category == "ServiceWorker" OR eventMessage CONTAINS[c] "service worker" OR eventMessage CONTAINS "SWServer" OR eventMessage CONTAINS "ServiceWorkerFetchTask")' | cut -c1-330 | tail -150`)}`);
   else if (m[1] === 'APPS') console.log(sim('spawn', phone.udid, 'launchctl', 'list').split('\n').filter((l) => l.includes('UIKitApplication')).join('\n'));
   else said[m[1]] = m[2];
 });

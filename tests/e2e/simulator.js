@@ -35,7 +35,7 @@ export async function openUrl(phone, url) {
 
 /**
  * يخدم التطبيق ومعه صفحة تقوده. files: مسارات الصفحات والملفات الإضافية تحت /__test/.
- * onReport تستقبل ما ترسله الصفحة. وcut() تقطع التطبيق وحده وتُبقي قناة التقارير.
+ * onReport تستقبل ما ترسله الصفحة. وcut() تقطع التطبيق وحده، وcut(false) تعيده، وتُبقي قناة التقارير.
  */
 export async function host(files, onReport, onRequest = () => {}) {
   let cut = false;
@@ -47,5 +47,5 @@ export async function host(files, onReport, onRequest = () => {}) {
     res.writeHead(200, { 'content-type': name.endsWith('.heic') ? 'image/heic' : 'text/html; charset=utf-8' }); fs.createReadStream(files[name]).pipe(res);
     return true;
   });
-  return { url: `http://localhost:${port}/__test/`, app: `http://localhost:${port}/star-gps/`, cut: () => { cut = true; }, close: () => { server.closeAllConnections(); server.close(); } };
+  return { url: `http://localhost:${port}/__test/`, app: `http://localhost:${port}/star-gps/`, cut: (on = true) => { cut = on; }, close: () => { server.closeAllConnections(); server.close(); } };
 }

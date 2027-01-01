@@ -12,6 +12,8 @@ final class HomeTests: Touch {
 
     /// صف «إضافة إلى الشاشة الرئيسية» في لوحة المشاركة: قد يكون تحت «عرض المزيد»، وقد يحتاج إلى تمرير
     func homeRow() -> XCUIElement? {
+        // اللوحة تظهر فارغة أولاً على الأجهزة البطيئة، والتمرير قبل امتلائها يغلقها
+        _ = find("label == 'نسخ' OR label == 'Copy' OR label CONTAINS 'عرض المزيد' OR label == 'View More'", in: every(safari), timeout: 90)
         for i in 0..<7 {
             if let e = find("label CONTAINS 'الشاشة الرئيسية' OR label CONTAINS 'الصفحة الرئيسية' OR label CONTAINS[c] 'Home Screen'", in: every(safari), timeout: i == 0 ? 10 : 3), e.isHittable { return e }
             if let more = find("label CONTAINS 'عرض المزيد' OR label == 'View More'", in: every(safari), timeout: 1), more.isHittable { named("more", more); tapCenter(more); sleep(2) } else { safari.swipeUp(); sleep(1) }
@@ -72,15 +74,18 @@ final class HomeTests: Touch {
         say("WEB-HINT \(find("label CONTAINS 'سبعة أيام'", in: every(web), timeout: 2) != nil)")
         shot("online")
 
-        ask("DISK saved")
-        // كما يفعل المستخدم: خروج إلى الشاشة الرئيسية ثم عودة، ثم إغلاق تام والخادم ما زال يعمل
-        XCUIDevice.shared.press(.home); sleep(8); ask("DISK background")
-        web.terminate(); sleep(2); ask("STEP reopen")
-        guard launchIcon(), first(choose, in: web.buttons, timeout: 60) != nil else { ask("LOG"); return XCTFail("لم يُفتح ثانيةً مع الخادم") }
-        sleep(5); ask("DISK reopened"); ask("LOG", wait: 20)
-        ask("CUT")
+        // الوعد في التطبيق: بعد ظهور «محفوظ» يُفتح دون إنترنت، ولو أُغلق تماماً ولم يُفتح من أيقونته إلا مرة
+        ask("DISK saved"); ask("CUT")
         XCUIDevice.shared.press(.home); sleep(3); web.terminate(); sleep(2)
-        guard launchIcon(), first(choose, in: web.buttons, timeout: 60) != nil else { dump("offline", web); shot("offline"); ask("DISK offline"); ask("LOG", wait: 20); return XCTFail("لم يُفتح بعد قطع الخادم") }
+        guard launchIcon(), first(choose, in: web.buttons, timeout: 60) != nil else {
+            dump("offline", web); shot("offline"); ask("DISK offline")
+            // للتشخيص وحده: هل كانت تكفي فتحة ثانية متصلة؟
+            web.terminate(); ask("BACK"); sleep(2)
+            let again = launchIcon() && first(choose, in: web.buttons, timeout: 60) != nil
+            sleep(8); ask("DISK reopened"); ask("CUT"); XCUIDevice.shared.press(.home); sleep(3); web.terminate(); sleep(2)
+            say("SECOND online=\(again) offline=\(launchIcon() && first(choose, in: web.buttons, timeout: 60) != nil)"); shot("second")
+            return XCTFail("لم يُفتح بعد قطع الخادم")
+        }
         say("OFFLINE true"); shot("offline")
 
         // سماء تجريبية كاملة بلا خادم
