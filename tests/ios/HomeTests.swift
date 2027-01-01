@@ -46,8 +46,9 @@ final class HomeTests: Touch {
         XCUIDevice.shared.press(.home); sleep(2)
         let icon = board.icons.matching(NSPredicate(format: "label CONTAINS 'سَمْت' OR label CONTAINS 'سمت'")).firstMatch
         guard icon.waitForExistence(timeout: 20) else { dump("board", board); return false }
-        if !icon.isHittable { board.swipeRight(); sleep(1) }
-        if !icon.isHittable { board.swipeLeft(); sleep(1); board.swipeLeft(); sleep(1) }
+        // الأيقونة قد تقع في صفحة أخرى، وجهة الصفحات تنعكس في العربية
+        for i in 0..<8 where !icon.isHittable { if i < 4 { board.swipeRight() } else { board.swipeLeft() }; sleep(2) }
+        guard icon.isHittable else { dump("board", board); shot("board"); return false }
         icon.tap()
         return web.wait(for: .runningForeground, timeout: 40)
     }
