@@ -1,12 +1,13 @@
 // هل تصل بيانات الصورة كاملة حين تُختار من تطبيق «الصور» في Safari؟ يعمل على جهاز Mac فيه Xcode وxcodegen:
 //   node tests/ios/picker.js [مجلد اللقطات]
 // يضيف إلى ألبوم المحاكي صورتي سماء، HEIC وJPEG، ثم يختارهما بضغطات حقيقية، ويقارن ما وصل إلى التطبيق بما في الملف.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { at } from '../helpers.js';
 import { bootPhone, host, openUrl, sim } from '../e2e/simulator.js';
+import { runTouch, shoot } from './ui.js';
 import { readMetadata } from '../../app/core/meta.js';
 import { buildTiff, insertExif } from '../../app/core/exif-write.js';
 
@@ -31,12 +32,9 @@ for (const f of [heic, jpeg]) { try { sim('addmedia', phone.udid, f); console.lo
 await openUrl(phone, `${web.url}picker.html`);
 await Promise.race([opened, new Promise((r) => setTimeout(r, 120000))]);
 
-for (const f of ['project.yml', 'PickerTests.swift']) fs.copyFileSync(at('tests', 'ios', f), path.join(tmp, f));
-execFileSync('xcodegen', ['generate'], { stdio: 'inherit', cwd: tmp });
-const shots = setInterval(() => { try { sim('io', phone.udid, 'screenshot', path.join(out, `picker-${String(Math.round(performance.now() / 1000)).padStart(4, '0')}.png`)); } catch { /* المحاكي مشغول */ } }, 6000);
-const code = await new Promise((r) => { const p = spawn('xcodebuild', ['test', '-project', path.join(tmp, 'Picker.xcodeproj'), '-scheme', 'Picker', '-destination', `platform=iOS Simulator,id=${phone.udid}`, '-derivedDataPath', path.join(tmp, 'build')], { stdio: 'inherit' }); p.on('close', r); });
+const shots = setInterval(() => shoot(phone, out, `picker-${String(Math.round(performance.now() / 1000)).padStart(4, '0')}`), 6000);
+const code = await runTouch(phone, 'PickerTests');
 clearInterval(shots);
-console.log(`xcodebuild: ${code}`);
 for (const p of photos) console.log(`${p.accel ? '✔' : '✘'} accept="${p.accept}" ← ${p.name} (${p.type}، ${p.size} بايت): متجه الجاذبية ${p.accel ? 'وصل' : 'محذوف'}، والوقت ${p.tags?.DateTimeOriginal || 'محذوف'} ${p.tags?.OffsetTimeOriginal || 'بلا فرق توقيت'}، والبعد البؤري ${p.tags?.FocalLengthIn35mmFormat || 'محذوف'}، وGPS ${p.hasGps ? 'موجود' : 'غير موجود'}، ${p.ok ? 'وتعرّف على السماء' : p.reason || p.error}`);
 web.close();
 process.exit(code === 0 && photos.length ? 0 : 1);

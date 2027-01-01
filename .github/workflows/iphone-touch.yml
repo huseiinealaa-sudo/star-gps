@@ -1,0 +1,34 @@
+name: الآيفون بضغطات حقيقية
+
+# يُشغّل يدوياً مع كل إصدار جديد من iOS، أو عند تعديل ملفاته.
+#   picker: هل يُبقي ألبوم الصور بيانات الصورة؟
+#   home:   هل يعمل التطبيق من أيقونته على الشاشة الرئيسية دون اتصال؟
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tests/ios/**', '.github/workflows/iphone-touch.yml']
+
+permissions:
+  contents: read
+
+# الصورة xcode-27 فيها iOS 27، وmacos-latest فيها iOS 26
+jobs:
+  touch:
+    name: ${{ matrix.test }} ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [picker, home]
+        image: [xcode-27, macos-latest]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: brew install xcodegen
+      - run: node tests/ios/${{ matrix.test }}.js shots
+      - name: لقطات مصغّرة في السجل
+        if: always()
+        run: for f in $(ls shots/*.png | tail -14); do sips -Z 900 -s format jpeg -s formatOptions 42 "$f" --out s.jpg > /dev/null; echo "@@ $f"; base64 -i s.jpg | fold -w 4000; done

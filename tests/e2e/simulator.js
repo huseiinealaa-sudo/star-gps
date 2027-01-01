@@ -18,6 +18,14 @@ export function bootPhone() {
   return phone;
 }
 
+/** يجعل لغة الهاتف العربية، ثم يعيد تشغيله */
+export function speakArabic(phone) {
+  sim('spawn', phone.udid, 'defaults', 'write', '-g', 'AppleLanguages', '-array', 'ar-IQ', 'ar', 'en');
+  sim('spawn', phone.udid, 'defaults', 'write', '-g', 'AppleLocale', '-string', 'ar_IQ');
+  execFileSync('sleep', ['3']);          // حتى تُكتب الإعدادات في القرص
+  sim('shutdown', phone.udid); sim('boot', phone.udid); sim('bootstatus', phone.udid, '-b');
+}
+
 /** يفتح رابطاً في Safari. بعد الإقلاع مباشرة قد يرفض المحاكي الأمر بانتهاء المهلة، فيُعاد */
 export async function openUrl(phone, url) {
   for (let i = 1; ; i++) {
@@ -39,5 +47,5 @@ export async function host(files, onReport) {
     res.writeHead(200, { 'content-type': name.endsWith('.heic') ? 'image/heic' : 'text/html; charset=utf-8' }); fs.createReadStream(files[name]).pipe(res);
     return true;
   });
-  return { url: `http://localhost:${port}/__test/`, cut: () => { cut = true; }, close: () => { server.closeAllConnections(); server.close(); } };
+  return { url: `http://localhost:${port}/__test/`, app: `http://localhost:${port}/star-gps/`, cut: () => { cut = true; }, close: () => { server.closeAllConnections(); server.close(); } };
 }
