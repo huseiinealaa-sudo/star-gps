@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { at } from '../helpers.js';
-import { bootPhone, host, sim } from '../e2e/simulator.js';
+import { bootPhone, host, openUrl, sim } from '../e2e/simulator.js';
 import { readMetadata } from '../../app/core/meta.js';
 import { buildTiff, insertExif } from '../../app/core/exif-write.js';
 
@@ -28,7 +28,7 @@ let ready;
 const opened = new Promise((r) => { ready = r; });
 const web = await host({ 'picker.html': at('tests', 'ios', 'picker.html') }, (m) => { console.log('@@REPORT', JSON.stringify(m)); if (m.step === 'ready') ready(); else photos.push(m); });
 for (const f of [heic, jpeg]) { try { sim('addmedia', phone.udid, f); console.log(`أُضيفت ${path.basename(f)}`); } catch (e) { console.log(`تعذرت إضافة ${path.basename(f)}: ${e.message}`); } }
-sim('openurl', phone.udid, `${web.url}picker.html`);
+await openUrl(phone, `${web.url}picker.html`);
 await Promise.race([opened, new Promise((r) => setTimeout(r, 120000))]);
 
 const dir = at('tests', 'ios');

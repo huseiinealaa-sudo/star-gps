@@ -18,6 +18,13 @@ export function bootPhone() {
   return phone;
 }
 
+/** يفتح رابطاً في Safari. بعد الإقلاع مباشرة قد يرفض المحاكي الأمر بانتهاء المهلة، فيُعاد */
+export async function openUrl(phone, url) {
+  for (let i = 1; ; i++) {
+    try { sim('openurl', phone.udid, url); return; } catch (e) { if (i === 6) throw e; console.log(`openurl: محاولة ${i} لم تنجح`); await new Promise((r) => setTimeout(r, 15000)); }
+  }
+}
+
 /**
  * يخدم التطبيق ومعه صفحة تقوده. files: مسارات الصفحات والملفات الإضافية تحت /__test/.
  * onReport تستقبل ما ترسله الصفحة. وcut() تقطع التطبيق وحده وتُبقي قناة التقارير.

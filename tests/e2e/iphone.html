@@ -13,7 +13,10 @@ const place = (s) => s.place && { lat: s.place.lat, lon: s.place.lon, r95: s.pla
 const photo = (s, i = 0) => { const p = s.photos[i], r = p?.res; return { path: r?.path, error: p?.error, ok: r?.ok, reason: r?.reason, view: r?.view, times: r?.times, stars: r?.sol?.allMatched, points: r?.count }; };
 const errors = [];
 const shot = async (name) => { await pause(900); await report({ step: 'shot', name }); await pause(2500); };
-async function step(name, f) { const t = Date.now(); try { await report({ step: name, ...(await f()), ms: Date.now() - t }); } catch (e) { await report({ step: name, failed: String(e?.message || e), ms: Date.now() - t }); } }
+// الصفحة والإطار على خيط واحد، فتأخر المؤقت هنا هو توقف واجهة التطبيق
+let stalls = [], tick = performance.now();
+setInterval(() => { const n = performance.now(); stalls.push(Math.round(n - tick)); tick = n; }, 10);
+async function step(name, f) { const t = Date.now(); stalls = []; try { const r = await f(); await report({ step: name, ...r, ms: Date.now() - t, stalls: stalls.sort((a, b) => b - a).slice(0, 5) }); } catch (e) { await report({ step: name, failed: String(e?.message || e), ms: Date.now() - t }); } }
 try {
   await ready();
   W().addEventListener('error', (e) => errors.push(e.message)); W().addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));

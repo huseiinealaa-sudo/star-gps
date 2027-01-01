@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { at } from '../helpers.js';
-import { bootPhone, host, sim } from './simulator.js';
+import { bootPhone, host, openUrl, sim } from './simulator.js';
 import { BAGHDAD } from './photos.js';
 
 const out = process.argv[2] || 'shots';
@@ -19,7 +19,7 @@ const web = await host({ 'iphone.html': at('tests', 'e2e', 'iphone.html'), 'sky.
   if (m.step === 'shot') { try { sim('io', phone.udid, 'screenshot', path.join(out, `iphone-${m.name}.png`)); } catch (e) { console.log(`لقطة: ${e.message}`); } }
   if (m.step === 'end') finish();
 });
-sim('openurl', phone.udid, `${web.url}iphone.html`);
+await openUrl(phone, `${web.url}iphone.html`);
 const late = setTimeout(() => { console.log('انتهت المهلة'); finish(); }, 420000);
 await ended; clearTimeout(late);
 try { sim('io', phone.udid, 'screenshot', path.join(out, 'iphone-last.png')); } catch { /* المحاكي أُغلق */ }
