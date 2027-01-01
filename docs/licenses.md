@@ -12,8 +12,8 @@
 | `app/data/sky.json` | خطوط الكوكبات | d3-celestial 0.7.35 | BSD-3-Clause |
 | `app/data/iraq.json` | محافظات العراق وأقضيته ومدنه | Overture Maps 2026-12-16.0 | ODbL 1.0 |
 | `app/data/world.json` | دول العالم ومدنه الكبيرة | Natural Earth 5.1 | ملكية عامة |
-| `app/vendor/libheif/` | فك صور HEIC | libheif-js 1.23.7 | LGPL-3.0 |
-| `app/fonts/` | الخط | IBM Plex Sans Arabic | OFL-1.1 |
+| `app/vendor/libheif` | فك صور HEIC | libheif-js 1.23.7 | LGPL-3.0 |
+| `app/fonts` | الخط | IBM Plex Sans Arabic | OFL-1.1 |
 
 **النسبة إلى أصحاب البيانات:**
 

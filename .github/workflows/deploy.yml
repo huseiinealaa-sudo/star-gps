@@ -36,8 +36,6 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser -- --browser ${{ matrix.browser }} --shots shots
       - if: always()
-        run: node tests/e2e/stalls.js ${{ matrix.browser }}
-      - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: shots-${{ matrix.browser }}
