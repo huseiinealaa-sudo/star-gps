@@ -3,6 +3,7 @@ name: الآيفون بضغطات حقيقية
 # يُشغّل يدوياً مع كل إصدار جديد من iOS، أو عند تعديل ملفاته.
 #   picker: هل يُبقي ألبوم الصور بيانات الصورة؟
 #   home:   هل يعمل التطبيق من أيقونته على الشاشة الرئيسية دون اتصال؟
+#   reopen: هل يفتح من Safari دون اتصال بعد إغلاقه تماماً؟ النتيجة في اللقطات والسجل
 on:
   workflow_dispatch:
   push:
@@ -18,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [home]
+        test: [picker, home, reopen]
         image: [xcode-27, macos-latest]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 30

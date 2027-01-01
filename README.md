@@ -50,6 +50,9 @@
 | `npm test` | كل معايير النجاح، في نحو ثلاث دقائق. لا يحتاج إلى تثبيت شيء سوى Node.js 20 أو أحدث |
 | `npm run test:browser` | التطبيق كاملاً في متصفح. يحتاج إلى Playwright |
 | `node tests/e2e/iphone.js` | التطبيق في Safari داخل محاكي الآيفون. يحتاج إلى Mac وXcode |
+| `node tests/ios/picker.js` | اختيار الصور من ألبوم «الصور» بضغطات حقيقية. يحتاج إلى Mac وXcode وxcodegen |
+| `node tests/ios/home.js` | إضافة التطبيق إلى شاشة الهاتف وفتحه من أيقونته دون خادم. يحتاج إلى Mac وXcode وxcodegen |
+| `node tests/ios/reopen.js` | الفتح من Safari دون خادم بعد إغلاقه تماماً. يحتاج إلى Mac وXcode |
 
 النتائج وما لم يُتحقق منه في [ملف النتائج](docs/results.md).
 
