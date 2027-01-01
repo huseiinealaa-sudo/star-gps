@@ -57,16 +57,18 @@ export const latOf = (v) => Math.atan2(v[2], Math.hypot(v[0], v[1]));
 export const wrap180 = (d) => { const x = ((d + 180) % 360 + 360) % 360 - 180; return x === -180 ? 180 : x; };
 export const wrap360 = (d) => ((d % 360) + 360) % 360;
 
-/** حل نظام خطي متناظر موجب A x = b بالحجم n. يعيد { x, inv } أو null */
+/** حل نظام خطي متناظر موجب A x = b بالحجم n. يعيد { x, inv, logDet } أو null */
 export function solveSym(A, b, n) {
   const M = new Float64Array(n * 2 * n);
   for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) M[i * 2 * n + j] = A[i * n + j]; M[i * 2 * n + n + i] = 1; }
+  let logDet = 0;
   for (let c = 0; c < n; c++) {
     let p = c;
     for (let r = c + 1; r < n; r++) if (Math.abs(M[r * 2 * n + c]) > Math.abs(M[p * 2 * n + c])) p = r;
     if (Math.abs(M[p * 2 * n + c]) < 1e-300) return null;
     if (p !== c) for (let k = 0; k < 2 * n; k++) { const t = M[c * 2 * n + k]; M[c * 2 * n + k] = M[p * 2 * n + k]; M[p * 2 * n + k] = t; }
     const d = M[c * 2 * n + c];
+    logDet += Math.log(Math.abs(d));
     for (let k = 0; k < 2 * n; k++) M[c * 2 * n + k] /= d;
     for (let r = 0; r < n; r++) if (r !== c) {
       const f = M[r * 2 * n + c];
@@ -75,5 +77,5 @@ export function solveSym(A, b, n) {
   }
   const inv = new Float64Array(n * n), x = new Float64Array(n);
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { inv[i * n + j] = M[i * 2 * n + n + j]; x[i] += inv[i * n + j] * b[j]; }
-  return { x, inv };
+  return { x, inv, logDet };
 }

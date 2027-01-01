@@ -5,7 +5,7 @@ import { apparentStars, refract, solarSystem } from './astro.js';
 import { applyOrientation, orientedSize, project, storedRotation, undoOrientation, upFromAccel, upFromDevice } from './camera.js';
 import { captureTime } from './meta.js';
 import { solveSky } from './solve.js';
-import { combine, describe } from './locate.js';
+import { combine, describe, isHeld } from './locate.js';
 
 /** البعد البؤري المكافئ لكاميرا الآيفون الأساسية في الأجيال المختلفة، ويُجرّب كله حين لا يُكتب في الصورة */
 export const MAIN_CAMERA = [26, 24, 28];
@@ -67,7 +67,7 @@ export const tiltAgrees = (sol) => !!sol.up && sol.conflict <= 0.1;
 export function locate(sols, maps) {
   const good = sols.filter((s) => s.ok && tiltAgrees(s));
   if (!good.length) return null;
-  const res = combine(good.map((s) => ({ R: s.R, up: s.up, jd: s.jd, cov: s.cov, exposure: s.exposure, measured: s.measured })));
+  const res = combine(good.map((s) => ({ R: s.R, up: s.up, jd: s.jd, cov: s.cov, exposure: s.exposure, measured: s.measured, held: !s.measured && isHeld(s.up) })));
   // النجوم لا تظهر إلا ليلاً: إن كانت الشمس فوق الأفق في المكان المحسوب فالوقت أو فرق التوقيت خطأ في الغالب
   const zen = unit(mulTV(good[0].R, good[0].up)), sun = solarSystem(good[0].jd, zen).find((b) => b.kind === 'sun');
   res.photos.forEach((p, i) => { p.id = good[i].id; });

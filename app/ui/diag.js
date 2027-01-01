@@ -100,6 +100,7 @@ export class Diag {
     return [grid(['الصورة', 'خط العرض', 'خط الطول', 'بعدها عن النتيجة'], p.photos.map((x) => [`${nums.get(x.id)}${x.dropped ? ' (مستبعدة)' : ''}`, latText(x.lat), lonText(x.lon), km(x.fromMean)])),
       kv([['النتيجة من', plural(p.photos.filter((x) => !x.dropped).length, NOUNS.photo)], ['المتوسط الموزون', `${latText(p.lat)}، ${lonText(p.lon)}`], p.photos.length > 1 && ['المتوسط الحسابي البسيط', `${latText(p.simple.lat)}، ${lonText(p.simple.lon)}`],
         ['نصف قطر دائرة 50%', km(p.r50)], ['نصف قطر دائرة 95%', km(p.r95)], p.photos.length > 1 && ['انحياز الحساس المقدّر', ltr(`${p.bias.b.map((v) => num(v, 2)).join('°, ')}°`)], ['نصيب الانحياز الباقي في الخطأ', `${num(100 * p.biasLeft)}%`],
+        ['طريقة التصوير', p.held ? 'باليد، لأن الهاتف مائل' : 'على سطح ثابت'], p.held && ['اهتزاز اليد المقدّر', p.photos.length > 1 ? `${num(p.hand, 2)} درجة` : 'لا يُعرف من صورة واحدة'],
         p.photos.length > 1 && ['توافق الصور', [ltr(`χ² = ${num(p.chi2, 1)}, dof = ${p.dof}`), p.consistent ? '، متوافقة' : '، غير متوافقة']], ['ارتفاع الشمس في المكان', `${num(Math.abs(p.sunAlt), 1)} درجة ${p.sunAlt < 0 ? 'تحت الأفق' : 'فوق الأفق'}`]])];
   }
 

@@ -4,7 +4,7 @@ import { json, median, quantile, record } from './helpers.js';
 import { runPool } from './pool.js';
 import { biasedAccel, randomBias } from './sim.js';
 import { attitude, makeRng } from '../app/core/skygen.js';
-import { SENSOR, combine, describe as describePlace, placePhoto, radiusFor, spread } from '../app/core/locate.js';
+import { SENSOR, combine, describe as describePlace, isHeld, placePhoto, radiusFor, spread } from '../app/core/locate.js';
 import { skyToENU, zenithOf } from '../app/core/astro.js';
 import { distanceKm, loadMaps, govIndexAt } from '../app/core/geo.js';
 import { mulMM, mulMV, rotVec } from '../app/core/vec.js';
@@ -67,6 +67,38 @@ test('دائرة الخطأ صادقة: الموقع الحقيقي داخل د�
   record(9, 'صدق دائرة الخطأ (12 ألف حالة)', 'داخل دائرة 95% ما لا يقل عن 93%', Object.keys(plans).map((k) => `${k}: ${p(Math.min(rows[`model ${k}`].in95, rows[`stated ${k}`].in95))}، والخطأ الوسيط ${rows[`stated ${k}`].km.toFixed(0)} كم`).join('. '), good && Object.values(rows).every((v) => v.in95 > 0.93));
   assert.ok(good, show);
   assert.ok(rows['stated أربع مدوّرة'].r95 < 0.3 * rows['stated أربع دون تدوير'].r95, `الصور غير المدوّرة لا تنال دائرة صغيرة: ${show}`);
+});
+
+test('التصوير باليد: دائرة الخطأ تتسع مع اهتزاز لا يعرفه التطبيق', () => {
+  const g = makeRng(77), n = 600, rows = {};
+  const plans = { 'صورة واحدة': [0], 'أربع في جهة واحدة': [0, 0, 0, 0], 'أربع جهات': [0, 90, 180, 270], 'ثمانٍ في أربع جهات': [0, 90, 180, 270, 0, 90, 180, 270] };
+  for (const noise of [0.15, 0.4, 0.8]) for (const [name, turns] of Object.entries(plans)) {
+    let in95 = 0, dropped = 0, left = 0; const km = [], r95 = [];
+    for (let i = 0; i < n; i++) {
+      const c = { lat: g.range(-60, 60), lon: g.range(-180, 180), jd: 2461000 + g.range(0, 300), bias: randomBias(g), noise }, az = g.range(0, 360);
+      const shots = turns.map((q) => { const s = shot(g, { ...c, alt: 45 + g.range(-8, 8), az: az + q + g.range(-15, 15), roll: 90 + g.range(-6, 6) }); return { ...s, held: isHeld(s.up) }; });
+      assert.ok(shots.every((s) => s.held));
+      const r = combine(shots), d = distanceKm(c.lat, c.lon, r.lat, r.lon);
+      if (d <= r.r95) in95++; dropped += r.dropped.length; left += r.biasLeft / n; km.push(d); r95.push(r.r95);
+    }
+    rows[`${noise} ${name}`] = { in95: in95 / n, dropped, left, km: median(km), r95: median(r95) };
+  }
+  const show = JSON.stringify(rows, null, 1), low = Math.min(...Object.values(rows).map((v) => v.in95)), four = [0.15, 0.4, 0.8].map((s) => rows[`${s} أربع جهات`]);
+  record(14, 'صدق دائرة الخطأ مع التصوير باليد (7200 حالة، واهتزاز 0.15 و0.4 و0.8 درجة)', 'داخل دائرة 95% ما لا يقل عن 86%', `أقل نسبة ${(100 * low).toFixed(0)}%. أربع جهات: الخطأ الوسيط ${four.map((v) => v.km.toFixed(0)).join(' و')} كم، ودائرة 95% ${four.map((v) => v.r95.toFixed(0)).join(' و')} كم`, low >= 0.86);
+  assert.ok(low >= 0.86, show);
+  assert.ok(four[0].r95 < four[1].r95 && four[1].r95 < four[2].r95, `الدائرة تتبع الاهتزاز: ${show}`);
+  assert.ok(Object.values(rows).every((v) => v.dropped === 0), `الاهتزاز وحده لا يُسقط صورة: ${show}`);
+  for (const s of [0.15, 0.4, 0.8]) assert.ok(rows[`${s} أربع جهات`].left < 0.45 && rows[`${s} أربع في جهة واحدة`].left > 0.45, `إرشاد الجهات الناقصة: ${show}`);
+});
+
+test('التصوير باليد: السطح لا يُحسب يداً، والصورة الشاذة البعيدة تُستبعد', () => {
+  const g = makeRng(41), c = { lat: 33, lon: 44, jd: 2461000.3, bias: randomBias(g) };
+  for (let i = 0; i < 50; i++) assert.equal(isHeld(shot(g, { ...c, alt: g.range(80, 90), az: g.range(0, 360), roll: g.range(0, 360) }).up), false);
+  const held = (over) => ({ ...shot(g, { ...c, alt: 45, roll: 90, ...over }), held: true });
+  const r = combine([held({ az: 0 }), held({ az: 90, lat: 48, lon: 20 }), held({ az: 180 }), held({ az: 270 })]);
+  assert.deepEqual(r.dropped, [1]); assert.ok(distanceKm(33, 44, r.lat, r.lon) < 60);
+  const flat = combine([0, 90, 180, 270].map((roll) => shot(g, { ...c, alt: 88, az: 0, roll })));
+  assert.equal(flat.held, false); assert.equal(flat.hand, null);
 });
 
 test('نسبة الثقة بالمحافظة صادقة: ما أُعلن بثقة 70% يصح في 70% من الحالات تقريباً', () => {
