@@ -31,8 +31,8 @@ for (const f of [heic, jpeg]) { try { sim('addmedia', phone.udid, f); console.lo
 await openUrl(phone, `${web.url}picker.html`);
 await Promise.race([opened, new Promise((r) => setTimeout(r, 120000))]);
 
-const dir = at('tests', 'ios');
-execFileSync('xcodegen', ['generate', '--spec', path.join(dir, 'project.yml'), '--project', tmp, '--project-root', dir], { stdio: 'inherit' });
+for (const f of ['project.yml', 'PickerTests.swift']) fs.copyFileSync(at('tests', 'ios', f), path.join(tmp, f));
+execFileSync('xcodegen', ['generate'], { stdio: 'inherit', cwd: tmp });
 const shots = setInterval(() => { try { sim('io', phone.udid, 'screenshot', path.join(out, `picker-${String(Math.round(performance.now() / 1000)).padStart(4, '0')}.png`)); } catch { /* المحاكي مشغول */ } }, 6000);
 const code = await new Promise((r) => { const p = spawn('xcodebuild', ['test', '-project', path.join(tmp, 'Picker.xcodeproj'), '-scheme', 'Picker', '-destination', `platform=iOS Simulator,id=${phone.udid}`, '-derivedDataPath', path.join(tmp, 'build')], { stdio: 'inherit' }); p.on('close', r); });
 clearInterval(shots);
