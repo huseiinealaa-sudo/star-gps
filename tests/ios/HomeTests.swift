@@ -58,9 +58,12 @@ final class HomeTests: Touch {
     }
 
     func testHomeScreen() throws {
+        // إحضار Safari إلى الواجهة يتجاوز المهلة أحياناً على جهاز بطيء، فيُعاد. وما بعده يتحقق من ظهور الصفحة نفسها
+        continueAfterFailure = true
+        let slow = XCTExpectedFailure.Options(); slow.isStrict = false
+        for _ in 0..<3 where safari.state != .runningForeground { XCTExpectFailure("تشغيل Safari بطيء", options: slow) { safari.activate() } }
         continueAfterFailure = false
-        safari.activate()
-        guard first(choose, in: safari.buttons, timeout: 120) != nil else { dump("page", safari); return XCTFail("الصفحة لم تفتح") }
+        guard first(choose, in: safari.buttons, timeout: 180) != nil else { dump("page", safari); return XCTFail("الصفحة لم تفتح") }
         _ = find("label CONTAINS 'محفوظ، ويعمل دون إنترنت'", in: every(safari), timeout: 60)
         say("SAFARI-HINT \(find("label CONTAINS 'سبعة أيام'", in: every(safari), timeout: 5) != nil)")
         shot("safari")

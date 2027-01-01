@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bootPhone, host, openUrl, sim, speakArabic } from '../e2e/simulator.js';
+import { bootPhone, host, openFirst, sim, speakArabic } from '../e2e/simulator.js';
 import { runTouch, shoot } from './ui.js';
 
 const out = path.resolve(process.argv[2] || 'shots'), said = {};
@@ -12,10 +12,11 @@ fs.mkdirSync(out, { recursive: true });
 const phone = bootPhone();
 speakArabic(phone);
 // كل طلب يصل إلى الخادم بعد الحفظ يعني أن عامل الخدمة لم يتولَّه
-const web = await host({}, () => {}, (p, cut) => console.log(`@طلب ${cut ? 'بعد القطع ' : ''}${p}`));
+let asked = 0;
+const web = await host({}, () => {}, (p, cut) => { asked++; console.log(`@طلب ${cut ? 'بعد القطع ' : ''}${p}`); });
 const data = path.join(os.homedir(), 'Library/Developer/CoreSimulator/Devices', phone.udid, 'data');
 const sh = (c) => { try { return execFileSync('bash', ['-c', c], { encoding: 'utf8', timeout: 60000, maxBuffer: 1 << 26 }); } catch (e) { return `${e.stdout || ''}${e.message}`; } };
-await openUrl(phone, web.app);
+await openFirst(phone, web.app, () => asked > 0);
 const code = await runTouch(phone, 'HomeTests', (line) => {
   const m = /^@@([A-Z-]+) ?(.*)$/.exec(line.trim());
   if (!m) return;

@@ -33,6 +33,18 @@ export async function openUrl(phone, url) {
   }
 }
 
+/** يفتح العنوان ويتأكد من أن Safari طلبه فعلاً: في أول تشغيل على جهاز بطيء قد يبقى على صفحة البداية. arrived تقول هل وصل طلب */
+export async function openFirst(phone, url, arrived) {
+  for (let i = 1; i <= 4; i++) {
+    await openUrl(phone, url);
+    for (let t = 0; t < 60 && !arrived(); t++) await new Promise((r) => setTimeout(r, 1000));
+    if (arrived()) return;
+    console.log(`لم يصل طلب من Safari، محاولة ${i}`);
+    try { sim('terminate', phone.udid, 'com.apple.mobilesafari'); } catch { /* ليس مفتوحاً */ }
+  }
+  throw new Error('لم يطلب Safari الصفحة');
+}
+
 /**
  * يخدم التطبيق ومعه صفحة تقوده. files: مسارات الصفحات والملفات الإضافية تحت /__test/.
  * onReport تستقبل ما ترسله الصفحة. وcut() تقطع التطبيق وحده، وcut(false) تعيده، وتُبقي قناة التقارير.

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { at } from '../helpers.js';
-import { bootPhone, host, openUrl, sim } from '../e2e/simulator.js';
+import { bootPhone, host, openFirst, sim } from '../e2e/simulator.js';
 import { runTouch, shoot } from './ui.js';
 import { readMetadata } from '../../app/core/meta.js';
 import { buildTiff, insertExif } from '../../app/core/exif-write.js';
@@ -25,11 +25,11 @@ console.log('ملف JPEG:', size.width, size.height, 'وفي الأصل:', JSON.
 fs.writeFileSync(jpeg, insertExif(bare, buildTiff({ make: 'Apple', model: 'iPhone 14', orientation: size.width > size.height ? 6 : 1, localMs: Date.UTC(2026, 11, 28, 21, 31, 15), offset: '+03:00', exposure: 3, iso: 1600, fnumber: 1.5, focal: 5.7, f35: 26, width: size.width, height: size.height, accel: meta.accel, gps: { lat: 30.5085, lon: 47.7804, acc: 5 } })));
 
 const phone = bootPhone(), photos = [];
-let ready;
+let ready, asked = 0;
 const opened = new Promise((r) => { ready = r; });
-const web = await host({ 'picker.html': at('tests', 'ios', 'picker.html') }, (m) => { console.log('@@REPORT', JSON.stringify(m)); if (m.step === 'ready') ready(); else if (m.step === 'photo') photos.push(m); });
+const web = await host({ 'picker.html': at('tests', 'ios', 'picker.html') }, (m) => { console.log('@@REPORT', JSON.stringify(m)); if (m.step === 'ready') ready(); else if (m.step === 'photo') photos.push(m); }, () => asked++);
 for (const f of [heic, jpeg]) { try { sim('addmedia', phone.udid, f); console.log(`أُضيفت ${path.basename(f)}`); } catch (e) { console.log(`تعذرت إضافة ${path.basename(f)}: ${e.message}`); } }
-await openUrl(phone, `${web.url}picker.html`);
+await openFirst(phone, `${web.url}picker.html`, () => asked > 0);
 await Promise.race([opened, new Promise((r) => setTimeout(r, 120000))]);
 
 const shots = setInterval(() => shoot(phone, out, `picker-${String(Math.round(performance.now() / 1000)).padStart(4, '0')}`), 6000);
