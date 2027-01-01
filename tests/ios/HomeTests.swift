@@ -23,7 +23,7 @@ final class HomeTests: Touch {
 
     /// زر المشاركة ظاهر في بعض تخطيطات Safari، وداخل قائمة في غيرها
     func openShare() -> XCUIElement? {
-        for _ in 0..<3 {
+        for _ in 0..<5 {
             for id in ["ShareButton", "MoreMenuButton", "PageFormatMenuButton"] {
                 let b = safari.buttons.matching(identifier: id).firstMatch
                 guard b.exists, b.isHittable else { continue }
@@ -40,6 +40,8 @@ final class HomeTests: Touch {
                 dump("share", safari)
                 return nil
             }
+            // نافذة تعريفية من Safari نفسه قد تغطي الأزرار، وتُغلق بضغطة خارجها
+            safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap(); sleep(3)
         }
         return nil
     }
