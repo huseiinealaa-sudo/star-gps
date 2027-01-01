@@ -7,12 +7,20 @@
 const report = (m) => fetch('/__test/report', { method: 'POST', body: JSON.stringify(m) }), pause = (ms) => new Promise((r) => setTimeout(r, ms)), W = () => document.querySelector('#f').contentWindow;
 while (!W().samt || !W().document.body.classList.contains('ready')) await pause(200);
 await report({ step: 'ready', agent: navigator.userAgent });
-const s = W().samt.my, seen = new Set();
-for (;;) {
-  await pause(300);
-  for (const p of s.photos) if (!p.step && !seen.has(p.id)) {
-    seen.add(p.id); const r = p.res, m = r?.meta;
-    await report({ step: 'photo', name: p.file.name, type: p.file.type, size: p.file.size, format: m?.format, width: m?.width, height: m?.height, orientation: m?.orientation, container: m?.containerOrientation, accel: m?.accel, tags: m?.tags, hasGps: r?.hasGps, path: r?.path, ok: r?.ok, reason: r?.reason, tilt: r?.tilt, place: r?.sol?.place, error: p.error });
+// Safari يقرر تحويل الصورة أو إبقاءها من قيمة accept، فتُجرَّب القيمة التي في التطبيق ثم بديلان
+const s = W().samt.my, input = W().document.querySelector('#file'), rounds = [input.accept, 'image/*', ''];
+W().document.addEventListener('click', (e) => report({ step: 'click', on: e.target.closest('button')?.textContent.trim() || e.target.tagName }), true);
+for (const accept of rounds) {
+  input.accept = accept; if (!accept) input.removeAttribute('accept');
+  const seen = new Set(); let quiet = 0;
+  while (!seen.size || quiet < 20) {
+    await pause(300); quiet++;
+    for (const p of s.photos) if (p.step) quiet = 0; else if (!seen.has(p.id)) {
+      seen.add(p.id); quiet = 0; const r = p.res, m = r?.meta;
+      await report({ step: 'photo', accept, name: p.file.name, type: p.file.type, size: p.file.size, format: m?.format, width: m?.width, height: m?.height, orientation: m?.orientation, container: m?.containerOrientation, accel: m?.accel, tags: m?.tags, hasGps: r?.hasGps, path: r?.path, ok: r?.ok, reason: r?.reason, tilt: r?.tilt, place: r?.sol?.place, error: p.error });
+    }
   }
+  s.clear();
 }
+await report({ step: 'end' });
 </script></body></html>

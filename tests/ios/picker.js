@@ -26,7 +26,7 @@ fs.writeFileSync(jpeg, insertExif(bare, buildTiff({ make: 'Apple', model: 'iPhon
 const phone = bootPhone(), photos = [];
 let ready;
 const opened = new Promise((r) => { ready = r; });
-const web = await host({ 'picker.html': at('tests', 'ios', 'picker.html') }, (m) => { console.log('@@REPORT', JSON.stringify(m)); if (m.step === 'ready') ready(); else photos.push(m); });
+const web = await host({ 'picker.html': at('tests', 'ios', 'picker.html') }, (m) => { console.log('@@REPORT', JSON.stringify(m)); if (m.step === 'ready') ready(); else if (m.step === 'photo') photos.push(m); });
 for (const f of [heic, jpeg]) { try { sim('addmedia', phone.udid, f); console.log(`أُضيفت ${path.basename(f)}`); } catch (e) { console.log(`تعذرت إضافة ${path.basename(f)}: ${e.message}`); } }
 await openUrl(phone, `${web.url}picker.html`);
 await Promise.race([opened, new Promise((r) => setTimeout(r, 120000))]);
@@ -37,6 +37,6 @@ const shots = setInterval(() => { try { sim('io', phone.udid, 'screenshot', path
 const code = await new Promise((r) => { const p = spawn('xcodebuild', ['test', '-project', path.join(tmp, 'Picker.xcodeproj'), '-scheme', 'Picker', '-destination', `platform=iOS Simulator,id=${phone.udid}`, '-derivedDataPath', path.join(tmp, 'build')], { stdio: 'inherit' }); p.on('close', r); });
 clearInterval(shots);
 console.log(`xcodebuild: ${code}`);
-for (const p of photos) console.log(`${p.accel ? '✔' : '✘'} ${p.name} (${p.type}، ${p.size} بايت): متجه الجاذبية ${p.accel ? 'وصل' : 'محذوف'}، والوقت ${p.tags?.DateTimeOriginal || 'محذوف'} ${p.tags?.OffsetTimeOriginal || 'بلا فرق توقيت'}، والبعد البؤري ${p.tags?.FocalLengthIn35mmFormat || 'محذوف'}، وGPS ${p.hasGps ? 'موجود' : 'غير موجود'}، ${p.ok ? 'وتعرّف على السماء' : p.reason || p.error}`);
+for (const p of photos) console.log(`${p.accel ? '✔' : '✘'} accept="${p.accept}" ← ${p.name} (${p.type}، ${p.size} بايت): متجه الجاذبية ${p.accel ? 'وصل' : 'محذوف'}، والوقت ${p.tags?.DateTimeOriginal || 'محذوف'} ${p.tags?.OffsetTimeOriginal || 'بلا فرق توقيت'}، والبعد البؤري ${p.tags?.FocalLengthIn35mmFormat || 'محذوف'}، وGPS ${p.hasGps ? 'موجود' : 'غير موجود'}، ${p.ok ? 'وتعرّف على السماء' : p.reason || p.error}`);
 web.close();
 process.exit(code === 0 && photos.length ? 0 : 1);
