@@ -19,7 +19,7 @@ const FILES = {/*precache*/
   'index.html': '33a83eee70aca6dc',
   'licenses.html': 'f1d6b4a88bfa5d5c',
   'manifest.webmanifest': 'a60afde3542ca9c2',
-  'style.css': '4ae0c03071e92c9b',
+  'style.css': '6c000cb2cb063d7a',
   'ui/demo.js': 'b51065e9b23fc323',
   'ui/diag.js': '7e77e8f82d0d850a',
   'ui/gestures.js': '70daed743eae4774',
