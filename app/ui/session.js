@@ -175,7 +175,7 @@ export class Session {
     const out = [head], s = r.sol, missing = r.inputs.missing, noTilt = missing.includes('tilt');
     if (r.ok) out.push(h('p.status.good', `تعرّفت على ${plural(s.allMatched, NOUNS.star)}${s.names.length ? `، منها ${s.names.join('، ')}` : ''}.`));
     else if (r.reason === 'time') out.push(h('p.status.bad', 'لا تحمل الصورة وقت التقاطها، ومن دونه لا يُعرف خط الطول.'));
-    else out.push(h('p.status.bad', 'لم أتعرّف على السماء'), h('p.note', r.reason === 'few' ? `عدد النقاط المضيئة في الصورة ${r.count}، والحد الأدنى 7 نجوم. جرّب مكاناً أظلم أو تعريضاً أطول، والهاتف ثابت على سطح.` : `عدد النقاط المضيئة في الصورة ${r.count}، لكنها لا تطابق أي جزء من السماء بالقدر الكافي، فلا أعرض موقعاً. تأكد أن العدسة هي الأساسية، وأن الهاتف ثابت، وأن السماء تملأ معظم الصورة.`));
+    else out.push(h('p.status.bad', 'لم أتعرّف على السماء'), h('p.note', r.reason === 'few' ? `عدد النقاط المضيئة في الصورة ${r.count}، والحد الأدنى 5. جرّب مكاناً أظلم أو تعريضاً أطول، والهاتف ثابت على سطح.` : `عدد النقاط المضيئة في الصورة ${r.count}، لكنها لا تطابق أي جزء من السماء بالقدر الكافي، فلا أعرض موقعاً. تأكد أن العدسة هي الأساسية، وأن الهاتف ثابت، وأن السماء تملأ معظم الصورة.`));
     if (missing.includes('time') || noTilt) out.push(this.missingBox(p, r));
     if (r.ok && r.tilt === 'bad') out.push(h('div.box', h('h4', 'اتجاه الجاذبية لا يوافق الصورة'), h('p', 'الاتجاه المسجل يضع بعض نجوم الصورة تحت الأفق، وهذا مستحيل. لذلك لا أعرض منها موقعاً. ربما عُدّلت الصورة أو دُوّرت بعد التقاطها.'), h('div.row', this.tiltButton(p))));
     out.push(this.timeRow(p, r));

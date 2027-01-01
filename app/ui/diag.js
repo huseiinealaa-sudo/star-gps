@@ -83,7 +83,7 @@ export class Diag {
   verdict(r) {
     const s = r.ok ? r.sol : r.best, row = (name, ok, got, need) => [name, ltr(got), ltr(need), h(`b.${ok ? 'yes' : 'no'}`, ok ? 'تحقق' : 'لم يتحقق')];
     if (!s) return h('p.note', r.reason === 'few' ? 'النقاط المقبولة أقل من 7، فلم تبدأ المقارنة.' : 'لم تصل أي فرضية إلى مرحلة الضبط.');
-    return [grid(['الشرط', 'القيمة', 'الحد', 'النتيجة'], [row('عدد النجوم المتطابقة', s.matched >= 7, `${s.matched} / ${s.total}`, '7'), row('نسبة النقاط المتطابقة', s.share >= 0.6, `${num(100 * s.share)}%`, '60%'), row('رجحان التطابق على المصادفة', s.evidence >= 12, num(s.evidence, 1), '12')]),
+    return [grid(['الشرط', 'القيمة', 'الحد', 'النتيجة'], [row('عدد الأجرام المتطابقة (نجوم وكواكب)', s.matched >= 5, `${s.matched} / ${s.total}`, '5'), row('نسبة النقاط المتطابقة', s.share >= 0.6, `${num(100 * s.share)}%`, '60%'), row('رجحان التطابق على المصادفة', s.evidence >= (s.matched < 7 ? 20 : 12), num(s.evidence, 1), s.matched < 7 ? '20' : '12')]),
       h('p.note', r.ok ? `قُبل التعرّف من: ${partName(r.sol.part)}. وبعد الضبط النهائي صار عدد النجوم المتطابقة في الصورة كلها ${r.sol.allMatched}.` : 'لم يتحقق الشرط كاملاً، فلم يُعرض أي موقع.')];
   }
   zenith(r, s) {

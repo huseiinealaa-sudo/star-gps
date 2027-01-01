@@ -138,7 +138,7 @@ test('صورة لا تُعرف: لا موقع ولا اتجاه', () => {
   const g = makeRng(8), pts = Array.from({ length: 60 }, () => ({ x: g.range(0, 4032), y: g.range(0, 3024), flux: g.range(100, 9000), peak: 50, snr: 20 }));
   const s = solvePhoto({ points: pts, view: { w: 4032, h: 3024, applied: 1 }, inputs: inputsOf(metaOf(file()).meta, {}, () => 180), cat });
   assert.equal(s.ok, false); assert.equal(s.reason, 'unknown'); assert.equal(s.zen, undefined); assert.equal(locate([s], maps), null);
-  assert.equal(solvePhoto({ points: pts.slice(0, 5), view: { w: 4032, h: 3024, applied: 1 }, inputs: inputsOf(metaOf(file()).meta, {}, () => 180), cat }).reason, 'few');
+  assert.equal(solvePhoto({ points: pts.slice(0, 4), view: { w: 4032, h: 3024, applied: 1 }, inputs: inputsOf(metaOf(file()).meta, {}, () => 180), cat }).reason, 'few');
 });
 
 test('تحقق مستقل: حقول نجوم أسقطتها astropy بحسابها هي، والموقع من مسارنا كاملاً', () => {
